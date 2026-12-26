@@ -652,10 +652,9 @@ LoadPinkPage:
 	hlcoord 14, 14
 	call PlaceString
 	hlcoord 11, 16
-	ld a, [wTempMonLevel]
-	ld b, a
-	ld de, wTempMonExp + 2
-	predef FillInExpBar
+	ld bc, 8
+	ld a, $62 ; empty bar
+	call ByteFill
 	hlcoord 10, 16
 	ld [hl], $40 ; left exp bar end cap
 	hlcoord 19, 16
