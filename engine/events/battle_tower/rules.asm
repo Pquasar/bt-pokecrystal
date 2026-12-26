@@ -37,21 +37,19 @@ _CheckForBattleTowerRules:
 	ret
 
 .PointerTables:
-	db 4
+	db 3
 	dw .Functions
 	dw .TextPointers
 
 .Functions:
 	dw CheckBTRule_PartyCountEq3
 	dw CheckBTRule_PartySpeciesAreUnique
-	dw CheckBTRule_PartyItemsAreUnique
 	dw CheckBTRule_HasPartyAnEgg
 
 .TextPointers:
 	dw ExcuseMeYoureNotReadyText
 	dw OnlyThreeMonMayBeEnteredText
 	dw TheMonMustAllBeDifferentKindsText
-	dw TheMonMustNotHoldTheSameItemsText
 	dw YouCantTakeAnEggText
 
 ExcuseMeYoureNotReadyText:
@@ -81,10 +79,6 @@ OnlyThreeMonMayBeEnteredText:
 
 TheMonMustAllBeDifferentKindsText:
 	text_far _TheMonMustAllBeDifferentKindsText
-	text_end
-
-TheMonMustNotHoldTheSameItemsText:
-	text_far _TheMonMustNotHoldTheSameItemsText
 	text_end
 
 YouCantTakeAnEggText:
@@ -274,11 +268,6 @@ CheckPartyValueIsUnique:
 	cp EGG
 	ld a, b
 	pop bc
-	ret
-
-CheckBTRule_PartyItemsAreUnique:
-	ld hl, wPartyMon1Item
-	call CheckPartyValueIsUnique
 	ret
 
 CheckBTRule_HasPartyAnEgg:

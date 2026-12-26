@@ -384,6 +384,8 @@ ReadBTTrainerParty:
 .init_loop
 	push af
 	push hl
+	ld b, h
+	ld c, l
 	call InitBattleTowerMon
 	pop hl
 	ld bc, PARTYMON_STRUCT_LENGTH
@@ -394,11 +396,8 @@ ReadBTTrainerParty:
 	ret
 
 InitBattleTowerMon:
-; Fill in the PP, stat exp, happiness, stats and HP of the party struct at hl.
+; Fill in the PP, stat exp, happiness, stats and HP of the party struct at bc.
 ; Its species, moves, DVs and level must already be set.
-	ld b, h
-	ld c, l
-
 ; PP
 	ld hl, MON_PP
 	add hl, bc

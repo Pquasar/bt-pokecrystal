@@ -86,30 +86,8 @@ LoadRandomBattleTowerMon:
 	call OpenSRAM
 
 .FindARandomBattleTowerMon:
-; c = number of sets in the chosen tier, hl = its first set
 	ld a, [wBTChoiceOfLvlGroup]
-	dec a
-	ld hl, BattleTowerTiers
-	ld bc, 3
-	call AddNTimes
-	ld a, [hli]
-	ld c, a
-	ld a, [hli]
-	ld h, [hl]
-	ld l, a
-
-	ldh a, [hRandomAdd]
-	ld b, a
-.resample
-	call Random
-	ldh a, [hRandomAdd]
-	add b
-	ld b, a
-	cp c
-	jr nc, .resample
-
-	ld bc, BATTLETOWER_MON_STRUCT_LENGTH
-	call AddNTimes
+	call GetRandomBattleTowerSet
 
 	; Check if the species was already loaded before,
 	; in the current team and the 2 previous teams
@@ -142,31 +120,9 @@ LoadRandomBattleTowerMon:
 	cp b
 	jr z, .FindARandomBattleTowerMon
 
-; Expand the custom struct at hl into the party struct at de.
-; Only the fields that vary are set here. The rest are derived in
-; InitBattleTowerMon, since GetBaseData and wCurPartyLevel can't be used
-; while the WRAM bank of wBT_OTTrainer is loaded.
-	push de
-	; species, item and moves are contiguous in both structs
-	ld bc, MON_MOVES + NUM_MOVES
-	call CopyBytes
-	ld b, h
-	ld c, l
-	ld hl, MON_DVS - (MON_MOVES + NUM_MOVES)
-	add hl, de
-	ld a, [bc]
-	ld [hli], a
-	inc bc
-	ld a, [bc]
-	ld [hl], a
-
-	; level
-	pop hl
-	push hl
-	ld bc, MON_LEVEL
-	add hl, bc
-	ld [hl], BATTLETOWER_LEVEL
-	pop hl
+	call ExpandBattleTowerSet
+	ld h, d
+	ld l, e
 
 	; the nickname is the species name
 	; preserve whatever is in wNamedObjectIndex
@@ -205,6 +161,168 @@ LoadRandomBattleTowerMon:
 	ld [sBTMonPrevTrainer3], a
 	call CloseSRAM
 	ret
+
+GetRandomBattleTowerSet:
+; Return a pointer in hl to a random set from tier a (BATTLETOWER_TIER_*).
+; Preserves de.
+	; c = number of sets in the tier, hl = its first set
+	dec a
+	ld hl, BattleTowerTiers
+	ld bc, 3
+	call AddNTimes
+	ld a, [hli]
+	ld c, a
+	ld a, [hli]
+	ld h, [hl]
+	ld l, a
+
+	ldh a, [hRandomAdd]
+	ld b, a
+.resample
+	call Random
+	ldh a, [hRandomAdd]
+	add b
+	ld b, a
+	cp c
+	jr nc, .resample
+
+	ld bc, BATTLETOWER_MON_STRUCT_LENGTH
+	jp AddNTimes
+
+ExpandBattleTowerSet:
+; Expand the custom struct at hl into the party struct at de. Preserves de.
+; Only the fields that vary are set here. The rest are derived in
+; InitBattleTowerMon, since GetBaseData and wCurPartyLevel can't be used
+; while the WRAM bank of wBT_OTTrainer is loaded.
+	push de
+	; species, item and moves are contiguous in both structs
+	ld bc, MON_MOVES + NUM_MOVES
+	call CopyBytes
+	ld b, h
+	ld c, l
+	ld hl, MON_DVS - (MON_MOVES + NUM_MOVES)
+	add hl, de
+	ld a, [bc]
+	ld [hli], a
+	inc bc
+	ld a, [bc]
+	ld [hl], a
+	pop de
+
+	ld hl, MON_LEVEL
+	add hl, de
+	ld [hl], BATTLETOWER_LEVEL
+	ret
+
+GiveRentalTeam:
+; Replace the player's party with random sets from tier [wScriptVar].
+	; Clear the whole party first, so nothing is left over from the old one
+	ld hl, wPartyCount
+	ld bc, wPartyMonNicknamesEnd - wPartyCount
+	xor a
+	call ByteFill
+	ld a, BATTLETOWER_PARTY_LENGTH
+	ld [wPartyCount], a
+	ld a, -1
+	ld [wPartySpecies + BATTLETOWER_PARTY_LENGTH], a
+
+	ld de, wPartyMon1
+	xor a
+.loop
+	ld [wCurPartyMon], a
+.reroll
+	ld a, [wScriptVar]
+	call GetRandomBattleTowerSet
+	; Every species in the team must be different
+	ld a, [hl]
+	ld b, a
+	push hl
+	ld hl, wPartySpecies
+	ld c, BATTLETOWER_PARTY_LENGTH
+.check_species
+	ld a, [hli]
+	cp b
+	jr z, .duplicate
+	dec c
+	jr nz, .check_species
+	pop hl
+	call ExpandBattleTowerSet
+
+	; Species list
+	ld a, [wCurPartyMon]
+	ld c, a
+	ld b, 0
+	ld hl, wPartySpecies
+	add hl, bc
+	ld a, [de]
+	ld [hl], a
+
+	; OT ID
+	ld hl, MON_OT_ID
+	add hl, de
+	ld a, [wPlayerID]
+	ld [hli], a
+	ld a, [wPlayerID + 1]
+	ld [hl], a
+
+	; PP, stat exp, happiness, stats and HP
+	push de
+	ld b, d
+	ld c, e
+	farcall InitBattleTowerMon
+
+	; Exp must match the level, or it would change when using the PC
+	; InitBattleTowerMon already loaded the base data
+	ld d, BATTLETOWER_LEVEL
+	farcall CalcExpAtLevel
+	pop de
+	push de
+	ld hl, MON_EXP
+	add hl, de
+	ldh a, [hProduct + 1]
+	ld [hli], a
+	ldh a, [hProduct + 2]
+	ld [hli], a
+	ldh a, [hProduct + 3]
+	ld [hl], a
+
+	; OT name
+	ld a, [de]
+	ld [wNamedObjectIndex], a
+	ld hl, wPartyMonOTs
+	ld a, [wCurPartyMon]
+	call SkipNames
+	ld d, h
+	ld e, l
+	ld hl, wPlayerName
+	ld bc, NAME_LENGTH
+	call CopyBytes
+
+	; Nickname
+	call GetPokemonName
+	ld hl, wPartyMonNicknames
+	ld a, [wCurPartyMon]
+	call SkipNames
+	ld d, h
+	ld e, l
+	ld hl, wStringBuffer1
+	ld bc, MON_NAME_LENGTH
+	call CopyBytes
+
+	pop hl
+	ld bc, PARTYMON_STRUCT_LENGTH
+	add hl, bc
+	ld d, h
+	ld e, l
+	ld a, [wCurPartyMon]
+	inc a
+	cp BATTLETOWER_PARTY_LENGTH
+	jp c, .loop
+	ret
+
+.duplicate
+	pop hl
+	jp .reroll
 
 INCLUDE "data/battle_tower/classes.asm"
 
