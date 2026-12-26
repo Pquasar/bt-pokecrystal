@@ -1,0 +1,4 @@
+	db AERODACTYL ; RestTalk
+	db LEFTOVERS
+	db SURF, THUNDER, REST, SLEEP_TALK
+	dn 15, 15, 15, 15 ; DVs

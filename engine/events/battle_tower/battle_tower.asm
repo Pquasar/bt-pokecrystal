@@ -378,6 +378,80 @@ ReadBTTrainerParty:
 	jr nz, .otpartymon_loop
 	ld a, -1
 	ld [bc], a
+
+	ld hl, wOTPartyMon1
+	ld a, BATTLETOWER_PARTY_LENGTH
+.init_loop
+	push af
+	push hl
+	call InitBattleTowerMon
+	pop hl
+	ld bc, PARTYMON_STRUCT_LENGTH
+	add hl, bc
+	pop af
+	dec a
+	jr nz, .init_loop
+	ret
+
+InitBattleTowerMon:
+; Fill in the PP, stat exp, happiness, stats and HP of the party struct at hl.
+; Its species, moves, DVs and level must already be set.
+	ld b, h
+	ld c, l
+
+; PP
+	ld hl, MON_PP
+	add hl, bc
+	ld d, h
+	ld e, l
+	ld hl, MON_MOVES
+	add hl, bc
+	push bc
+	predef FillPP
+	pop bc
+
+; Max stat exp
+	push bc
+	ld hl, MON_STAT_EXP
+	add hl, bc
+	ld a, $ff
+	ld bc, NUM_EXP_STATS * 2
+	call ByteFill
+	pop bc
+
+; Max happiness
+	ld hl, MON_HAPPINESS
+	add hl, bc
+	ld [hl], $ff
+
+; Stats
+	ld a, [bc]
+	ld [wCurSpecies], a
+	call GetBaseData
+	ld hl, MON_LEVEL
+	add hl, bc
+	ld a, [hl]
+	ld [wCurPartyLevel], a
+	ld hl, MON_MAXHP
+	add hl, bc
+	ld d, h
+	ld e, l
+	ld hl, MON_STAT_EXP - 1
+	add hl, bc
+	push bc
+	ld b, TRUE
+	predef CalcMonStats
+	pop bc
+
+; Start at full HP
+	ld hl, MON_MAXHP
+	add hl, bc
+	ld a, [hli]
+	ld e, [hl]
+	ld hl, MON_HP
+	add hl, bc
+	ld [hli], a
+	ld [hl], e
 	ret
 
 ValidateBTParty: ; unreferenced
@@ -883,7 +957,6 @@ BattleTowerAction:
 	dw BattleTowerAction_16
 	dw BattleTowerAction_17
 	dw BattleTowerAction_LevelCheck
-	dw BattleTowerAction_UbersCheck
 	dw ResetBattleTowerTrainersSRAM
 	dw BattleTower_GiveReward
 	dw BattleTowerAction_1C
@@ -1508,26 +1581,6 @@ BattleTowerAction_LevelCheck:
 	xor a
 	ld [wScriptVar], a
 	farcall BattleTower_LevelCheck
-	ret nc
-	ld a, BANK(s5_b2fb)
-	call OpenSRAM
-	ld a, [s5_b2fb]
-	call CloseSRAM
-	ld [wScriptVar], a
-	ret
-
-BattleTowerAction_UbersCheck:
-	ld a, BANK(s5_b2fb)
-	call OpenSRAM
-	ld a, [s5_b2fb]
-	call CloseSRAM
-	ld c, 10
-	call SimpleDivide
-	ld a, b
-	ld [wcd4f], a
-	xor a
-	ld [wScriptVar], a
-	farcall BattleTower_UbersCheck
 	ret nc
 	ld a, BANK(s5_b2fb)
 	call OpenSRAM

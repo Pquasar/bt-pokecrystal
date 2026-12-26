@@ -10,12 +10,6 @@ LoadOpponentTrainerAndPokemon:
 	ld bc, BATTLE_TOWER_STRUCT_LENGTH
 	call ByteFill
 
-	; Write $ff into the Item-Slots
-	ld a, $ff
-	ld [wBT_OTMon1Item], a
-	ld [wBT_OTMon2Item], a
-	ld [wBT_OTMon3Item], a
-
 	; Set wBT_OTTrainer as start address to write the following data to
 	ld de, wBT_OTTrainer
 
@@ -92,14 +86,6 @@ LoadRandomBattleTowerMon:
 	call OpenSRAM
 
 .FindARandomBattleTowerMon:
-	; From Which LevelGroup are the mon loaded
-	; a = 1..10
-	ld a, [wBTChoiceOfLvlGroup]
-	dec a
-	ld hl, BattleTowerMons
-	ld bc, BATTLETOWER_NUM_UNIQUE_MON * NICKNAMED_MON_STRUCT_LENGTH
-	call AddNTimes
-
 	ldh a, [hRandomAdd]
 	ld b, a
 .resample
@@ -107,38 +93,24 @@ LoadRandomBattleTowerMon:
 	ldh a, [hRandomAdd]
 	add b
 	ld b, a
-	maskbits BATTLETOWER_NUM_UNIQUE_MON
-	cp BATTLETOWER_NUM_UNIQUE_MON
+	cp NUM_PU_MONS ; only the PU tier for now
 	jr nc, .resample
-	; in register 'a' is the chosen mon of the LevelGroup
 
-	; Check if mon was already loaded before
-	; Check current and the 2 previous teams
-	; includes check if item is double at the current team
-	ld bc, NICKNAMED_MON_STRUCT_LENGTH
+	ld hl, BattleTowerMons
+	ld bc, BATTLETOWER_MON_STRUCT_LENGTH
 	call AddNTimes
-	ld a, [hli]
-	ld b, a
-	ld a, [hld]
-	ld c, a
-	; b stores the species, c stores the item
+
+	; Check if the species was already loaded before,
+	; in the current team and the 2 previous teams
+	ld b, [hl]
 	ld a, [wBT_OTMon1]
 	cp b
-	jr z, .FindARandomBattleTowerMon
-	ld a, [wBT_OTMon1Item]
-	cp c
 	jr z, .FindARandomBattleTowerMon
 	ld a, [wBT_OTMon2]
 	cp b
 	jr z, .FindARandomBattleTowerMon
-	ld a, [wBT_OTMon2Item]
-	cp c
-	jr z, .FindARandomBattleTowerMon
 	ld a, [wBT_OTMon3]
 	cp b
-	jr z, .FindARandomBattleTowerMon
-	ld a, [wBT_OTMon3Item]
-	cp c
 	jr z, .FindARandomBattleTowerMon
 	ld a, [sBTMonPrevTrainer1]
 	cp b
@@ -159,16 +131,36 @@ LoadRandomBattleTowerMon:
 	cp b
 	jr z, .FindARandomBattleTowerMon
 
-; Copies NICKNAMED_MON_STRUCT_LENGTH bytes from parties.asm data to wBT_OTTrainer
-; Since NICKNAMED_MON_STRUCT_LENGTH fits wBT_OTMon(n) and wBT_OTMon(n)Name
-	ld bc, NICKNAMED_MON_STRUCT_LENGTH
+; Expand the custom struct at hl into the party struct at de.
+; Only the fields that vary are set here. The rest are derived in
+; InitBattleTowerMon, since GetBaseData and wCurPartyLevel can't be used
+; while the WRAM bank of wBT_OTTrainer is loaded.
+	push de
+	; species, item and moves are contiguous in both structs
+	ld bc, MON_MOVES + NUM_MOVES
 	call CopyBytes
-; preserve whatever is in wNamedObjectIndex
+	ld b, h
+	ld c, l
+	ld hl, MON_DVS - (MON_MOVES + NUM_MOVES)
+	add hl, de
+	ld a, [bc]
+	ld [hli], a
+	inc bc
+	ld a, [bc]
+	ld [hl], a
+
+	; level
+	pop hl
+	push hl
+	ld bc, MON_LEVEL
+	add hl, bc
+	ld [hl], BATTLETOWER_LEVEL
+	pop hl
+
+	; the nickname is the species name
+	; preserve whatever is in wNamedObjectIndex
 	ld a, [wNamedObjectIndex]
 	push af
-	push de
-	ld hl, -NICKNAMED_MON_STRUCT_LENGTH
-	add hl, de
 	ld a, [hl]
 	ld [wNamedObjectIndex], a
 	ld bc, PARTYMON_STRUCT_LENGTH
@@ -180,10 +172,10 @@ LoadRandomBattleTowerMon:
 	pop de
 	ld bc, MON_NAME_LENGTH
 	call CopyBytes
-
-	pop de
+	; de now points to the next mon
 	pop af
 	ld [wNamedObjectIndex], a
+
 	pop bc
 	dec c
 	jp nz, .loop

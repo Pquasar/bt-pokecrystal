@@ -636,7 +636,7 @@ BattleTowerRoomMenu_Jumptable:
 	dw BattleTowerRoomMenu_QuitMessage
 	dw BattleTowerRoomMenu_PlaceYesNoMenu
 	dw BattleTowerRoomMenu_UpdateYesNoMenu
-	dw BattleTowerRoomMenu_UberRestrictionMessage
+	dw BattleTowerRoomMenu_UberRestrictionMessage ; unused
 	dw BattleTowerRoomMenu_WaitForMessage
 	dw BattleTowerRoomMenu_DelayRestartMenu
 	dw Function118e76 ; mobile
@@ -1149,23 +1149,10 @@ BattleTowerRoomMenu_PlacePickLevelMenu:
 	or [hl]
 	ld [hl], a
 	call WaitBGMap2
-	ld a, $1
+	ld a, $5                ; starting cursor position
 	ld [wcd4f], a
-	ld a, $1
-	ldh [rWBK], a
-	ld a, [wStatusFlags]
-; If the player reached the hall of fame, unlock all levels.
-	bit STATUSFLAGS_HALL_OF_FAME_F, a
-	jr nz, .all_levels_unlocked
-	ld hl, Strings_Ll0ToL40 ; Address to list of strings with the choosable levels
-	ld a, 5                 ; 4 levels to choose from, including 'Cancel'-option
-	jr .store_menu_data
-
-.all_levels_unlocked
 	ld hl, Strings_L10ToL100 ; Address to list of strings with the choosable levels
-	ld a, 11                 ; 10 levels to choose from, including 'Cancel'-option
-
-.store_menu_data
+	ld a, 11                 ; 10 levels to choose from, including 'Cancel'-option  
 	ld [wcd4a], a
 	ld a, l
 	ld [wcd4b], a
@@ -1277,8 +1264,6 @@ BattleTowerRoomMenu_UpdatePickLevelMenu:
 	and a
 	jr nz, .asm_118a30
 	call BattleTower_LevelCheck
-	ret c
-	call BattleTower_UbersCheck
 	ret c
 
 .asm_118a30
@@ -3786,7 +3771,7 @@ popc
 	and a
 	ret
 
-BattleTowerRoomMenu_UberRestrictionMessage:
+BattleTowerRoomMenu_UberRestrictionMessage: ; unreferenced
 	ld hl, Text_UberRestriction
 	call BattleTowerRoomMenu_SetMessage
 	call BattleTowerRoomMenu_IncrementJumptable
@@ -3880,16 +3865,6 @@ Strings_L10ToL100:
 	db " L:100@@"
 	db "CANCEL@@"
 
-Strings_Ll0ToL40:
-	db " L:10 @@"
-	db " L:20 @@"
-	db " L:30 @@"
-	db " L:40 @@"
-	db "CANCEL@@"
-
-BattleTowerCancelString: ; unreferenced
-	db "CANCEL@"
-
 BattleTower_LevelCheck:
 	ldh a, [rWBK]
 	push af
@@ -3928,61 +3903,6 @@ BattleTower_LevelCheck:
 .exceeds
 	pop af
 	ld a, $4
-	ld [wBattleTowerRoomMenuJumptableIndex], a
-	pop af
-	ldh [rWBK], a
-	scf
-	ret
-
-BattleTower_UbersCheck:
-	ldh a, [rWBK]
-	push af
-	ld a, [wcd4f]
-	cp 70 / 10
-	jr nc, .level_70_or_more
-	ld a, BANK(wPartyMons)
-	ldh [rWBK], a
-	ld hl, wPartyMon1Level
-	ld bc, PARTYMON_STRUCT_LENGTH
-	ld de, wPartySpecies
-	ld a, [wPartyCount]
-.loop
-	push af
-	ld a, [de]
-	cp MEWTWO
-	jr z, .uber
-	cp MEW
-	jr z, .uber
-	cp LUGIA
-	jr c, .next
-	cp NUM_POKEMON + 1
-	jr nc, .next
-.uber
-	ld a, [hl]
-	cp 70
-	jr c, .uber_under_70
-.next
-	add hl, bc
-	inc de
-	pop af
-	dec a
-	jr nz, .loop
-.level_70_or_more
-	pop af
-	ldh [rWBK], a
-	and a
-	ret
-
-.uber_under_70
-	pop af
-	ld a, [de]
-	ld [wNamedObjectIndex], a
-	call GetPokemonName
-	ld hl, wStringBuffer1
-	ld de, wcd49
-	ld bc, MON_NAME_LENGTH
-	call CopyBytes
-	ld a, $a
 	ld [wBattleTowerRoomMenuJumptableIndex], a
 	pop af
 	ldh [rWBK], a
