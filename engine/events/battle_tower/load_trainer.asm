@@ -121,6 +121,7 @@ LoadRandomBattleTowerMon:
 	ld b, a
 	ld a, [hld]
 	ld c, a
+	; b stores the species, c stores the item
 	ld a, [wBT_OTMon1]
 	cp b
 	jr z, .FindARandomBattleTowerMon
@@ -158,9 +159,11 @@ LoadRandomBattleTowerMon:
 	cp b
 	jr z, .FindARandomBattleTowerMon
 
+; Copies NICKNAMED_MON_STRUCT_LENGTH bytes from parties.asm data to wBT_OTTrainer
+; Since NICKNAMED_MON_STRUCT_LENGTH fits wBT_OTMon(n) and wBT_OTMon(n)Name
 	ld bc, NICKNAMED_MON_STRUCT_LENGTH
 	call CopyBytes
-
+; preserve whatever is in wNamedObjectIndex
 	ld a, [wNamedObjectIndex]
 	push af
 	push de

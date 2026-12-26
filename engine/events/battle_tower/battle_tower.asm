@@ -10,7 +10,7 @@ Function1700ba:
 	farcall Function11811a
 	ret
 
-Function1700c4:
+Function1700c4: ; unreferenced
 	ldh a, [rWBK]
 	push af
 	ld a, BANK(w3_d202TrainerData) ; aka BANK(w3_dffc) and BANK(w3_d202Name)
@@ -212,6 +212,8 @@ _BattleTowerBattle:
 	dw SkipBattleTowerTrainer
 
 RunBattleTowerTrainer:
+; Saves the state of wInBattleTowerBattle and wOptions before battle,
+; then retrieves them after the battle is over
 	ld a, [wOptions]
 	push af
 	ld hl, wOptions
@@ -231,6 +233,7 @@ RunBattleTowerTrainer:
 
 	predef StartBattle
 
+; Load pokemon data from sram
 	farcall LoadPokemonData
 	farcall HealParty
 	ld a, [wBattleResult]
@@ -352,6 +355,8 @@ ReadBTTrainerParty:
 	ld [bc], a
 	inc bc
 	push bc
+; Copy PARTYMON_STRUCT_LENGTH bytes
+; from wBT_OTTempMon(n) to wOTPartyMon(n)
 	ld bc, PARTYMON_STRUCT_LENGTH
 	call CopyBytes
 	push de
@@ -482,7 +487,7 @@ endr
 BT_ChrisName:
 	db "CHRIS@"
 
-Function17042c:
+Function17042c: ; unreferenced
 	ld hl, w3_d202TrainerData
 	ld a, BATTLETOWER_STREAK_LENGTH
 .loop

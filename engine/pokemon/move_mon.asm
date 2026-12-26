@@ -364,6 +364,8 @@ endr
 	ret
 
 FillPP:
+; Fills location de with the 4 found PP amounts 
+; from moves pointed by hl
 	push bc
 	ld b, NUM_MOVES
 .loop

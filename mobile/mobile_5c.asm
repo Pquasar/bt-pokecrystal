@@ -215,6 +215,7 @@ CheckBTMonMovesForErrors:
 	cp NUM_ATTACKS + 1
 	jr c, .okay
 	ld a, POUND
+; If a move is not in the range of possible moves, replace it with Pound
 	ld [hl], a
 
 .okay

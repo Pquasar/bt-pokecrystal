@@ -1154,17 +1154,18 @@ BattleTowerRoomMenu_PlacePickLevelMenu:
 	ld a, $1
 	ldh [rWBK], a
 	ld a, [wStatusFlags]
+; If the player reached the hall of fame, unlock all levels.
 	bit STATUSFLAGS_HALL_OF_FAME_F, a
-	jr nz, .asm_11896b
+	jr nz, .all_levels_unlocked
 	ld hl, Strings_Ll0ToL40 ; Address to list of strings with the choosable levels
 	ld a, 5                 ; 4 levels to choose from, including 'Cancel'-option
-	jr .asm_118970
+	jr .store_menu_data
 
-.asm_11896b
+.all_levels_unlocked
 	ld hl, Strings_L10ToL100 ; Address to list of strings with the choosable levels
 	ld a, 11                 ; 10 levels to choose from, including 'Cancel'-option
 
-.asm_118970
+.store_menu_data
 	ld [wcd4a], a
 	ld a, l
 	ld [wcd4b], a
@@ -4520,10 +4521,10 @@ BattleTowerRoomMenu2_PlaceYesNoMenu:
 	call MenuBoxCoord2Tile
 	call ApplyTilemap
 	hlcoord 16, 8
-	ld de, String_11a2cf
+	ld de, Yes_string
 	call PlaceString
 	hlcoord 16, 10
-	ld de, String_11a2d3
+	ld de, No_string
 	call PlaceString
 	hlcoord 15, 8
 	ld a, $ed
@@ -4620,10 +4621,10 @@ BattleTowerRoomMenu2_UpdateYesNoMenu:
 	and a
 	ret
 
-String_11a2cf:
+Yes_string:
 	db "YES@"
 
-String_11a2d3:
+No_string:
 	db "NO@"
 
 MenuHeader_11a2d6: ; unreferenced
@@ -5046,10 +5047,10 @@ Function11a5f5:
 	ld c, $4
 	call Function3eea
 	hlcoord 16, 7
-	ld de, String_11a2cf
+	ld de, Yes_string
 	call PlaceString
 	hlcoord 16, 9
-	ld de, String_11a2d3
+	ld de, No_string
 	call PlaceString
 	hlcoord 15, 7
 	ld a, $ed
