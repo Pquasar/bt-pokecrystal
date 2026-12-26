@@ -47,7 +47,6 @@ LoadOpponentTrainerAndPokemon:
 
 	call CloseSRAM
 
-	push af
 ; Copy name (10 bytes) and class (1 byte) of trainer
 	ld hl, BattleTowerTrainers
 	ld bc, NAME_LENGTH
@@ -56,22 +55,6 @@ LoadOpponentTrainerAndPokemon:
 	call CopyBytes
 
 	call LoadRandomBattleTowerMon
-	pop af
-
-	ld hl, BattleTowerTrainerData
-	ld bc, BATTLETOWER_TRAINERDATALENGTH
-	call AddNTimes
-	ld bc, BATTLETOWER_TRAINERDATALENGTH
-.copy_bt_trainer_data_loop
-	ld a, BANK(BattleTowerTrainerData)
-	call GetFarByte
-	ld [de], a
-	inc hl
-	inc de
-	dec bc
-	ld a, b
-	or c
-	jr nz, .copy_bt_trainer_data_loop
 
 	pop af
 	ldh [rWBK], a
@@ -79,12 +62,12 @@ LoadOpponentTrainerAndPokemon:
 	ret
 
 LoadRandomBattleTowerMon:
+; Copy BATTLETOWER_PARTY_LENGTH random sets to de.
+	ld a, BANK(sBTMonOfTrainers)
+	call OpenSRAM
 	ld c, BATTLETOWER_PARTY_LENGTH
 .loop
 	push bc
-	ld a, BANK(sBTMonOfTrainers)
-	call OpenSRAM
-
 .FindARandomBattleTowerMon:
 	ld a, [wBTChoiceOfLvlGroup]
 	call GetRandomBattleTowerSet
@@ -92,74 +75,127 @@ LoadRandomBattleTowerMon:
 	; Check if the species was already loaded before,
 	; in the current team and the 2 previous teams
 	ld b, [hl]
-	ld a, [wBT_OTMon1]
-	cp b
-	jr z, .FindARandomBattleTowerMon
-	ld a, [wBT_OTMon2]
-	cp b
-	jr z, .FindARandomBattleTowerMon
-	ld a, [wBT_OTMon3]
-	cp b
-	jr z, .FindARandomBattleTowerMon
-	ld a, [sBTMonPrevTrainer1]
-	cp b
-	jr z, .FindARandomBattleTowerMon
-	ld a, [sBTMonPrevTrainer2]
-	cp b
-	jr z, .FindARandomBattleTowerMon
-	ld a, [sBTMonPrevTrainer3]
-	cp b
-	jr z, .FindARandomBattleTowerMon
-	ld a, [sBTMonPrevPrevTrainer1]
-	cp b
-	jr z, .FindARandomBattleTowerMon
-	ld a, [sBTMonPrevPrevTrainer2]
-	cp b
-	jr z, .FindARandomBattleTowerMon
-	ld a, [sBTMonPrevPrevTrainer3]
-	cp b
-	jr z, .FindARandomBattleTowerMon
-
-	call ExpandBattleTowerSet
-	ld h, d
-	ld l, e
-
-	; the nickname is the species name
-	; preserve whatever is in wNamedObjectIndex
-	ld a, [wNamedObjectIndex]
-	push af
-	ld a, [hl]
-	ld [wNamedObjectIndex], a
-	ld bc, PARTYMON_STRUCT_LENGTH
-	add hl, bc
 	push hl
-	call GetPokemonName
-	ld h, d
-	ld l, e
-	pop de
-	ld bc, MON_NAME_LENGTH
+	ld hl, wBT_OTMon1
+	ld c, BATTLETOWER_PARTY_LENGTH
+.check_team
+	ld a, [hl]
+	cp b
+	jr z, .duplicate
+	ld a, l
+	add BATTLETOWER_MON_STRUCT_LENGTH
+	ld l, a
+	adc h
+	sub l
+	ld h, a
+	dec c
+	jr nz, .check_team
+
+	ld hl, sBTMonOfTrainers
+	ld c, BATTLETOWER_PARTY_LENGTH * 2
+.check_previous_teams
+	ld a, [hli]
+	cp b
+	jr z, .duplicate
+	dec c
+	jr nz, .check_previous_teams
+	pop hl
+
+	ld bc, BATTLETOWER_MON_STRUCT_LENGTH
 	call CopyBytes
 	; de now points to the next mon
-	pop af
-	ld [wNamedObjectIndex], a
-
 	pop bc
 	dec c
-	jp nz, .loop
+	jr nz, .loop
 
-	ld a, [sBTMonPrevTrainer1]
-	ld [sBTMonPrevPrevTrainer1], a
-	ld a, [sBTMonPrevTrainer2]
-	ld [sBTMonPrevPrevTrainer2], a
-	ld a, [sBTMonPrevTrainer3]
-	ld [sBTMonPrevPrevTrainer3], a
-	ld a, [wBT_OTMon1]
-	ld [sBTMonPrevTrainer1], a
-	ld a, [wBT_OTMon2]
-	ld [sBTMonPrevTrainer2], a
-	ld a, [wBT_OTMon3]
-	ld [sBTMonPrevTrainer3], a
+	; Remember this team and the previous one
+	push de
+	ld hl, sBTMonPrevTrainer1
+	ld de, sBTMonPrevPrevTrainer1
+	ld bc, BATTLETOWER_PARTY_LENGTH
+	call CopyBytes
+	ld hl, wBT_OTMon1
+	ld de, sBTMonPrevTrainer1
+	ld a, BATTLETOWER_PARTY_LENGTH
+.save_species
+	push af
+	ld a, [hl]
+	ld [de], a
+	inc de
+	ld bc, BATTLETOWER_MON_STRUCT_LENGTH
+	add hl, bc
+	pop af
+	dec a
+	jr nz, .save_species
+	pop de
 	call CloseSRAM
+	ret
+
+.duplicate
+	pop hl
+	jr .FindARandomBattleTowerMon
+
+LoadBattleTowerOTParty:
+; Expand the sets in wBT_OTTemp into the enemy party.
+	ld hl, wOTPartyMon1
+	ld bc, PARTYMON_STRUCT_LENGTH * BATTLETOWER_PARTY_LENGTH
+	xor a
+	call ByteFill
+	ld a, BATTLETOWER_PARTY_LENGTH
+	ld [wOTPartyCount], a
+	ld a, -1
+	ld [wOTPartySpecies + BATTLETOWER_PARTY_LENGTH], a
+
+	ld hl, wBT_OTTempMon1
+	ld de, wOTPartyMon1
+	xor a
+.loop
+	ld [wCurPartyMon], a
+	push hl
+	call ExpandBattleTowerSet
+
+	; Species list
+	ld a, [wCurPartyMon]
+	ld c, a
+	ld b, 0
+	ld hl, wOTPartySpecies
+	add hl, bc
+	ld a, [de]
+	ld [hl], a
+
+	push de
+	ld b, d
+	ld c, e
+	call InitBattleTowerMon
+	pop de
+	push de
+
+	; The nickname is the species name
+	ld a, [de]
+	ld [wNamedObjectIndex], a
+	call GetPokemonName
+	ld hl, wOTPartyMonNicknames
+	ld a, [wCurPartyMon]
+	call SkipNames
+	ld d, h
+	ld e, l
+	ld hl, wStringBuffer1
+	ld bc, MON_NAME_LENGTH
+	call CopyBytes
+
+	; Next mon
+	pop hl
+	ld bc, PARTYMON_STRUCT_LENGTH
+	add hl, bc
+	ld d, h
+	ld e, l
+	pop hl
+	ld bc, BATTLETOWER_MON_STRUCT_LENGTH
+	add hl, bc
+	ld a, [wCurPartyMon]
+	inc a
+	cp BATTLETOWER_PARTY_LENGTH
+	jr c, .loop
 	ret
 
 GetRandomBattleTowerSet:
@@ -191,9 +227,7 @@ GetRandomBattleTowerSet:
 
 ExpandBattleTowerSet:
 ; Expand the custom struct at hl into the party struct at de. Preserves de.
-; Only the fields that vary are set here. The rest are derived in
-; InitBattleTowerMon, since GetBaseData and wCurPartyLevel can't be used
-; while the WRAM bank of wBT_OTTrainer is loaded.
+; InitBattleTowerMon derives the rest of the fields.
 	push de
 	; species, item and moves are contiguous in both structs
 	ld bc, MON_MOVES + NUM_MOVES
@@ -212,6 +246,64 @@ ExpandBattleTowerSet:
 	ld hl, MON_LEVEL
 	add hl, de
 	ld [hl], BATTLETOWER_LEVEL
+	ret
+
+InitBattleTowerMon:
+; Fill in the PP, stat exp, happiness, stats and HP of the party struct at bc.
+; Its species, moves, DVs and level must already be set.
+; PP
+	ld hl, MON_PP
+	add hl, bc
+	ld d, h
+	ld e, l
+	ld hl, MON_MOVES
+	add hl, bc
+	push bc
+	predef FillPP
+	pop bc
+
+; Max stat exp
+	push bc
+	ld hl, MON_STAT_EXP
+	add hl, bc
+	ld a, $ff
+	ld bc, NUM_EXP_STATS * 2
+	call ByteFill
+	pop bc
+
+; Max happiness
+	ld hl, MON_HAPPINESS
+	add hl, bc
+	ld [hl], $ff
+
+; Stats
+	ld a, [bc]
+	ld [wCurSpecies], a
+	call GetBaseData
+	ld hl, MON_LEVEL
+	add hl, bc
+	ld a, [hl]
+	ld [wCurPartyLevel], a
+	ld hl, MON_MAXHP
+	add hl, bc
+	ld d, h
+	ld e, l
+	ld hl, MON_STAT_EXP - 1
+	add hl, bc
+	push bc
+	ld b, TRUE
+	predef CalcMonStats
+	pop bc
+
+; Start at full HP
+	ld hl, MON_MAXHP
+	add hl, bc
+	ld a, [hli]
+	ld e, [hl]
+	ld hl, MON_HP
+	add hl, bc
+	ld [hli], a
+	ld [hl], e
 	ret
 
 GiveRentalTeam:
@@ -269,7 +361,7 @@ GiveRentalTeam:
 	push de
 	ld b, d
 	ld c, e
-	farcall InitBattleTowerMon
+	call InitBattleTowerMon
 
 	; Exp must match the level, or it would change when using the PC
 	; InitBattleTowerMon already loaded the base data

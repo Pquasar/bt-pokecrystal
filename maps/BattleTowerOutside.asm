@@ -73,11 +73,11 @@ BattleTowerOutsideBeautyText_NotYetOpen: ; unreferenced
 	done
 
 BattleTowerOutsideBeautyText:
-	text "You can use only"
-	line "three #MON."
+	text "You need a full"
+	line "team of six."
 
 	para "It's so hard to"
-	line "decide which three"
+	line "decide which six"
 
 	para "should go into"
 	line "battle…"

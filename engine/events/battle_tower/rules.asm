@@ -26,7 +26,7 @@ CheckForMobileBattleRules:
 
 _CheckForBattleTowerRules:
 	ld hl, wStringBuffer2
-	ld [hl], '3'
+	ld [hl], '0' + BATTLETOWER_PARTY_LENGTH
 	inc hl
 	ld [hl], '@'
 	ld de, .PointerTables
@@ -42,13 +42,13 @@ _CheckForBattleTowerRules:
 	dw .TextPointers
 
 .Functions:
-	dw CheckBTRule_PartyCountEq3
+	dw CheckBTRule_PartyIsFull
 	dw CheckBTRule_PartySpeciesAreUnique
 	dw CheckBTRule_HasPartyAnEgg
 
 .TextPointers:
 	dw ExcuseMeYoureNotReadyText
-	dw OnlyThreeMonMayBeEnteredText
+	dw NeedFullPartyText
 	dw TheMonMustAllBeDifferentKindsText
 	dw YouCantTakeAnEggText
 
@@ -73,8 +73,8 @@ EggDoesNotQualifyText:
 	text_far _EggDoesNotQualifyText
 	text_end
 
-OnlyThreeMonMayBeEnteredText:
-	text_far _OnlyThreeMonMayBeEnteredText
+NeedFullPartyText:
+	text_far _NeedFullPartyText
 	text_end
 
 TheMonMustAllBeDifferentKindsText:
@@ -173,7 +173,7 @@ BattleTower_ExecuteJumptable:
 
 BattleTower_CheckPartyLengthIs3:
 	ld a, [wPartyCount]
-	cp BATTLETOWER_PARTY_LENGTH
+	cp 3 ; mobile battles
 	ret
 
 BattleTower_CheckPartyHasThreeMonsThatAreNotEggs:
@@ -194,10 +194,10 @@ BattleTower_CheckPartyHasThreeMonsThatAreNotEggs:
 	cp b
 	ret z
 	ld a, b
-	cp BATTLETOWER_PARTY_LENGTH
+	cp 3 ; mobile battles
 	ret
 
-CheckBTRule_PartyCountEq3:
+CheckBTRule_PartyIsFull:
 	ld a, [wPartyCount]
 	cp BATTLETOWER_PARTY_LENGTH
 	ret z

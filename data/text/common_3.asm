@@ -1147,9 +1147,9 @@ _EggDoesNotQualifyText::
 	para ""
 	done
 
-_OnlyThreeMonMayBeEnteredText::
-	text "Only three #MON"
-	line "may be entered."
+_NeedFullPartyText::
+	text "You need a full"
+	line "party of six."
 
 	para ""
 	done

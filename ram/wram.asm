@@ -337,19 +337,7 @@ wBoxPartialDataEnd::
 SECTION UNION "Miscellaneous", WRAM0
 
 ; battle tower temp struct
-wBT_OTTemp:: battle_tower_struct wBT_OTTemp
-; expands into:
-
-; wBT_OTTempName::         ds NAME_LENGTH - 1
-; wBT_OTTempTrainerClass:: db
-; wBT_OTTempMon1::         party_struct wBT_OTMonN
-; wBT_OTTempMon1Name::     ds MON_NAME_LENGTH
-; wBT_OTTempMon2::         party_struct wBT_OTMonN
-; wBT_OTTempMon2Name::     ds MON_NAME_LENGTH
-; wBT_OTTempMon3::         party_struct wBT_OTMonN
-; wBT_OTTempMon3Name::     ds MON_NAME_LENGTH
-; wBT_OTTempTrainerData::  ds BATTLETOWER_TRAINERDATALENGTH
-; wBT_OTTempTrainerEnd::
+wBT_OTTemp:: battle_tower_custom_struct wBT_OTTemp
 
 SECTION UNION "Miscellaneous", WRAM0
 
@@ -3572,19 +3560,8 @@ w3_d081:: ds $f
 w3_d090:: ds $70
 
 w3_d100::
-wBT_OTTrainer:: battle_tower_struct wBT_OT
-; expands into:
-
-; wBT_OTName::         ds NAME_LENGTH - 1
-; wBT_OTTrainerClass:: db
-; wBT_OTMon1::         party_struct wBT_OTMon1
-; wBT_OTMon1Name::     ds MON_NAME_LENGTH
-; wBT_OTMon2::         party_struct wBT_OTMon2
-; wBT_OTMon2Name::     ds MON_NAME_LENGTH
-; wBT_OTMon3::         party_struct wBT_OTMon3
-; wBT_OTMon3Name::     ds MON_NAME_LENGTH
-; wBT_OTTrainerData::  ds BATTLETOWER_TRAINERDATALENGTH
-; wBT_OTTrainerEnd::
+wBT_OTTrainer:: battle_tower_custom_struct wBT_OT
+	ds $e0 - BATTLE_TOWER_STRUCT_LENGTH ; free space from the larger original struct
 
 	ds $20
 wBT_TrainerTextIndex:: db

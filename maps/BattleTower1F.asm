@@ -601,10 +601,10 @@ Text_ReadBattleTowerRules:
 	done
 
 Text_BattleTowerRules:
-	text "Three #MON may"
-	line "enter battles."
+	text "You must enter"
+	line "with six #MON."
 
-	para "All three must be"
+	para "All six must be"
 	line "different."
 
 	para "They must be level"

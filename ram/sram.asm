@@ -161,12 +161,12 @@ sBattleTowerReward:: db
 
 sBTMonOfTrainers::
 ; team of previous trainer
-; sBTMonPrevTrainer1 - sBTMonPrevTrainer3
+; sBTMonPrevTrainer1 - sBTMonPrevTrainer6
 for n, 1, BATTLETOWER_PARTY_LENGTH + 1
 sBTMonPrevTrainer{d:n}:: db
 endr
 ; team of preprevious trainer
-; sBTMonPrevPrevTrainer1 - sBTMonPrevPrevTrainer3
+; sBTMonPrevPrevTrainer1 - sBTMonPrevPrevTrainer6
 for n, 1, BATTLETOWER_PARTY_LENGTH + 1
 sBTMonPrevPrevTrainer{d:n}:: db
 endr

@@ -178,11 +178,23 @@ MACRO channel_struct
                              ds 1
 ENDM
 
+MACRO battle_tower_custom_struct
+\1Name::         ds NAME_LENGTH - 1
+\1TrainerClass:: db
+	; \1Mon1 - \1Mon6
+	; compact sets (see data/battle_tower/parties.asm), not party structs
+	for n, 1, BATTLETOWER_PARTY_LENGTH + 1
+	\1Mon{d:n}::     ds BATTLETOWER_MON_STRUCT_LENGTH
+	endr
+\1TrainerEnd::
+ENDM
+
 MACRO battle_tower_struct
+; original struct, only used by leftover mobile data
 \1Name::         ds NAME_LENGTH - 1
 \1TrainerClass:: db
 	; \1Mon1 - \1Mon3 and \1Mon1Name - \1Mon3Name
-	for n, 1, BATTLETOWER_PARTY_LENGTH + 1
+	for n, 1, 3 + 1
 	\1Mon{d:n}::     party_struct \1Mon{d:n}
 	\1Mon{d:n}Name:: ds MON_NAME_LENGTH
 	endr
