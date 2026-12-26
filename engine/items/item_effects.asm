@@ -75,7 +75,7 @@ ItemEffects:
 	dw GoodRodEffect       ; GOOD_ROD
 	dw NoEffect            ; SILVER_LEAF
 	dw SuperRodEffect      ; SUPER_ROD
-	dw RestorePPEffect     ; PP_UP
+	dw NoEffect            ; PP_UP
 	dw RestorePPEffect     ; ETHER
 	dw RestorePPEffect     ; MAX_ETHER
 	dw RestorePPEffect     ; ELIXER
@@ -2301,13 +2301,7 @@ RestorePPEffect:
 	cp ELIXER
 	jp z, Elixer_RestorePPofAllMoves
 
-	ld hl, RaiseThePPOfWhichMoveText
-	ld a, [wTempRestorePPItem]
-	cp PP_UP
-	jr z, .ppup
 	ld hl, RestoreThePPOfWhichMoveText
-
-.ppup
 	call PrintText
 
 	ld a, [wCurMoveNum]
@@ -2333,36 +2327,9 @@ RestorePPEffect:
 	call CopyName1
 	pop hl
 
-	ld a, [wTempRestorePPItem]
-	cp PP_UP
-	jp nz, Not_PP_Up
-
-	ld a, [hl]
-	cp SKETCH
-	jr z, .CantUsePPUpOnSketch
-
-	ld bc, MON_PP - MON_MOVES
-	add hl, bc
-	ld a, [hl]
-	cp PP_UP_MASK
-	jr c, .do_ppup
-
-.CantUsePPUpOnSketch:
-	ld hl, PPIsMaxedOutText
-	call PrintText
-	jr .loop2
-
-.do_ppup
-	ld a, [hl]
-	add PP_UP_ONE
-	ld [hl], a
-	ld a, TRUE
-	ld [wUsePPUp], a
-	call ApplyPPUp
-	call Play_SFX_FULL_HEAL
-
-	ld hl, PPsIncreasedText
-	call PrintText
+	call RestorePP
+	jr nz, BattleRestorePP
+	jp PPRestoreItem_NoEffect
 
 FinishPPRestore:
 	call ClearPalettes
@@ -2423,11 +2390,6 @@ endr
 
 .done
 	ret
-
-Not_PP_Up:
-	call RestorePP
-	jr nz, BattleRestorePP
-	jp PPRestoreItem_NoEffect
 
 Elixer_RestorePPofAllMoves:
 	xor a
@@ -2513,20 +2475,8 @@ RestorePP:
 	xor a
 	ret
 
-RaiseThePPOfWhichMoveText:
-	text_far _RaiseThePPOfWhichMoveText
-	text_end
-
 RestoreThePPOfWhichMoveText:
 	text_far _RestoreThePPOfWhichMoveText
-	text_end
-
-PPIsMaxedOutText:
-	text_far _PPIsMaxedOutText
-	text_end
-
-PPsIncreasedText:
-	text_far _PPsIncreasedText
 	text_end
 
 PPRestoredText:
@@ -2714,90 +2664,6 @@ ItemGotOffText: ; unreferenced
 	text_far _ItemGotOffText
 	text_end
 
-ApplyPPUp:
-	ld a, MON_MOVES
-	call GetPartyParamLocation
-	push hl
-	ld de, wPPUpPPBuffer
-	predef FillPP
-	pop hl
-	ld bc, MON_PP - MON_MOVES
-	add hl, bc
-	ld de, wPPUpPPBuffer
-	ld b, 0
-.loop
-	inc b
-	ld a, b
-	cp NUM_MOVES + 1
-	ret z
-	ld a, [wUsePPUp]
-	dec a ; FALSE?
-	jr nz, .use
-	ld a, [wMenuCursorY]
-	inc a
-	cp b
-	jr nz, .skip
-
-.use
-	ld a, [hl]
-	and PP_UP_MASK
-	ld a, [de] ; wasted cycle
-	call nz, ComputeMaxPP
-
-.skip
-	inc hl
-	inc de
-	jr .loop
-
-ComputeMaxPP:
-	push bc
-	; Divide the base PP by 5.
-	ld a, [de]
-	ldh [hDividend + 3], a
-	xor a
-	ldh [hDividend], a
-	ldh [hDividend + 1], a
-	ldh [hDividend + 2], a
-	ld a, 5
-	ldh [hDivisor], a
-	ld b, 4
-	call Divide
-	; Get the number of PP, which are bits 6 and 7 of the PP value stored in RAM.
-	ld a, [hl]
-	ld b, a
-	swap a
-	and $f
-	srl a
-	srl a
-	ld c, a
-	; If this value is 0, we are done
-	and a
-	jr z, .NoPPUp
-
-.loop
-	; Normally, a move with 40 PP would have 64 PP with three PP Ups.
-	; Since this would overflow into bit 6, we prevent that from happening
-	; by decreasing the extra amount of PP each PP Up provides, resulting
-	; in a maximum of 61.
-	ldh a, [hQuotient + 3]
-	cp $8
-	jr c, .okay
-	ld a, $7
-
-.okay
-	add b
-	ld b, a
-	ld a, [wTempPP]
-	dec a
-	jr z, .NoPPUp
-	dec c
-	jr nz, .loop
-
-.NoPPUp:
-	ld [hl], b
-	pop bc
-	ret
-
 RestoreAllPP:
 	ld a, MON_PP
 	call GetPartyParamLocation
@@ -2834,11 +2700,6 @@ RestoreAllPP:
 	ret
 
 GetMaxPPOfMove:
-	ld a, [wStringBuffer1 + 0]
-	push af
-	ld a, [wStringBuffer1 + 1]
-	push af
-
 	ld a, [wMonType]
 	and a
 
@@ -2871,44 +2732,12 @@ GetMaxPPOfMove:
 	ld a, [hl]
 	dec a
 
-	push hl
 	ld hl, Moves + MOVE_PP
 	ld bc, MOVE_LENGTH
 	call AddNTimes
 	ld a, BANK(Moves)
 	call GetFarByte
-	ld b, a
-	ld de, wStringBuffer1
-	ld [de], a
-	pop hl
-
-	push bc
-	ld bc, MON_PP - MON_MOVES
-	ld a, [wMonType]
-	cp WILDMON
-	jr nz, .notwild
-	ld bc, wEnemyMonPP - wEnemyMonMoves
-.notwild
-	add hl, bc
-	ld a, [hl]
-	and PP_UP_MASK
-	pop bc
-
-	or b
-	ld hl, wStringBuffer1 + 1
-	ld [hl], a
-	xor a
 	ld [wTempPP], a
-	ld a, b ; this gets lost anyway
-	call ComputeMaxPP
-	ld a, [hl]
-	and PP_MASK
-	ld [wTempPP], a
-
-	pop af
-	ld [wStringBuffer1 + 1], a
-	pop af
-	ld [wStringBuffer1 + 0], a
 	ret
 
 GetMthMoveOfNthPartymon:

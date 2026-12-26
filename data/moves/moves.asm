@@ -6,7 +6,7 @@ MACRO move
 	db \3 ; power
 	db \4 ; type
 	db \5 percent ; accuracy
-	db \6 ; pp
+	db \6 + (\6 / 5) * 3 - (\6 == 40) * 3 ; default to max pp (capped at 61)
 	db \7 percent ; effect chance
 	assert \6 <= 40, "PP must be 40 or less"
 ENDM
