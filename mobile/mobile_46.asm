@@ -1149,10 +1149,10 @@ BattleTowerRoomMenu_PlacePickLevelMenu:
 	or [hl]
 	ld [hl], a
 	call WaitBGMap2
-	ld a, $5                ; starting cursor position
+	ld a, BATTLETOWER_TIER_PU ; starting cursor position
 	ld [wcd4f], a
-	ld hl, Strings_L10ToL100 ; Address to list of strings with the choosable levels
-	ld a, 11                 ; 10 levels to choose from, including 'Cancel'-option  
+	ld hl, Strings_BattleTowerTiers
+	ld a, NUM_BATTLETOWER_TIERS + 1 ; including 'Cancel'
 	ld [wcd4a], a
 	ld a, l
 	ld [wcd4b], a
@@ -3852,27 +3852,20 @@ MenuData_119cff: ; unreferenced
 String_119d07:
 	db "   ▼@"
 
-Strings_L10ToL100:
-	db " L:10 @@"
-	db " L:20 @@"
-	db " L:30 @@"
-	db " L:40 @@"
-	db " L:50 @@"
-	db " L:60 @@"
-	db " L:70 @@"
-	db " L:80 @@"
-	db " L:90 @@"
-	db " L:100@@"
+Strings_BattleTowerTiers:
+; entries correspond to BATTLETOWER_TIER_* constants, plus 'Cancel'
+	table_width 8
+	db " PU   @@"
+	db " NU   @@"
 	db "CANCEL@@"
+	assert_table_length NUM_BATTLETOWER_TIERS + 1
 
 BattleTower_LevelCheck:
 	ldh a, [rWBK]
 	push af
 	ld a, BANK(wPartyMons)
 	ldh [rWBK], a
-	ld a, [wcd4f]
-	ld c, 10
-	call SimpleMultiply
+	ld a, BATTLETOWER_LEVEL
 	ld hl, wcd50
 	ld [hl], a
 	ld bc, PARTYMON_STRUCT_LENGTH
@@ -5407,7 +5400,7 @@ Text_LinkingWithCenter: ; unreferenced
 	done
 
 Text_WhatLevelDoYouWantToChallenge:
-	text "What level do you"
+	text "Which tier do you"
 	line "want to challenge?"
 	done
 

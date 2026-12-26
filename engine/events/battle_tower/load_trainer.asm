@@ -86,6 +86,18 @@ LoadRandomBattleTowerMon:
 	call OpenSRAM
 
 .FindARandomBattleTowerMon:
+; c = number of sets in the chosen tier, hl = its first set
+	ld a, [wBTChoiceOfLvlGroup]
+	dec a
+	ld hl, BattleTowerTiers
+	ld bc, 3
+	call AddNTimes
+	ld a, [hli]
+	ld c, a
+	ld a, [hli]
+	ld h, [hl]
+	ld l, a
+
 	ldh a, [hRandomAdd]
 	ld b, a
 .resample
@@ -93,10 +105,9 @@ LoadRandomBattleTowerMon:
 	ldh a, [hRandomAdd]
 	add b
 	ld b, a
-	cp NUM_PU_MONS ; only the PU tier for now
+	cp c
 	jr nc, .resample
 
-	ld hl, BattleTowerMons
 	ld bc, BATTLETOWER_MON_STRUCT_LENGTH
 	call AddNTimes
 

@@ -1,10 +1,23 @@
-BattleTowerMons:
-	table_width BATTLETOWER_MON_STRUCT_LENGTH
+MACRO battle_tower_tier
+; number of sets, pointer to the sets
+	assert (\1.End - \1) % BATTLETOWER_MON_STRUCT_LENGTH == 0, "\1 has an incomplete set"
+	assert (\1.End - \1) / BATTLETOWER_MON_STRUCT_LENGTH <= 255, "\1 has more than 255 sets"
+	db (\1.End - \1) / BATTLETOWER_MON_STRUCT_LENGTH
+	dw \1
+ENDM
+
+BattleTowerTiers:
+; entries correspond to BATTLETOWER_TIER_* constants
+	table_width 3
+	battle_tower_tier BattleTowerMonsPU
+	battle_tower_tier BattleTowerMonsNU
+	assert_table_length NUM_BATTLETOWER_TIERS
 
 BattleTowerMonsPU:
 INCLUDE "data/battle_tower/tiers/pu.asm"
-	assert_table_length NUM_PU_MONS
+.End:
 
 BattleTowerMonsNU:
 INCLUDE "data/battle_tower/tiers/nu.asm"
-	assert_table_length NUM_PU_MONS + NUM_NU_MONS
+.End:
+	
