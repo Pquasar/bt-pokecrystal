@@ -121,8 +121,10 @@ AI_Setup:
 
 ; Don't use stat-up moves if the player 
 ; has used a force switch move
+	push bc
 	ld b, EFFECT_FORCE_SWITCH
-	call PlayerHasMoveEffect
+	call PlayerHasUsedMoveEffect
+	pop bc
 	jr c, .dodiscourage
 
 ; Don't use stat-up moves if we're slower and can be THKO, 
@@ -1050,6 +1052,7 @@ AI_Smart_Toxic:
 	call PlayerHasUsedMove
 	jr nc, AI_Smart_LeechSeed
 	inc [hl]
+	inc [hl]
 	ret
 
 AI_Smart_LeechSeed:
@@ -1563,9 +1566,12 @@ AI_Smart_Encore:
 
 	push hl
 	ld a, [wEnemyMoveStruct + MOVE_TYPE]
-	ld hl, wEnemyMonType1
-	predef CheckTypeMatchup
-
+	ld [wPlayerMoveStruct + MOVE_TYPE], a
+	xor a
+	ldh [hBattleTurn], a
+	callfar BattleCheckTypeMatchup
+	ld a, 1
+	ldh [hBattleTurn], a
 	pop hl
 	ld a, [wTypeMatchup]
 	cp EFFECTIVE
@@ -3621,11 +3627,11 @@ PlayerHasUsedMove:
 	scf
 	ret
 
-PlayerHasMoveEffect:
-; Return carry if the player has move b.
+PlayerHasUsedMoveEffect:
+; Return carry if the player's current mon has shown a move with effect b.
 
 	push hl
-	ld hl, wBattleMonMoves
+	ld hl, wPlayerUsedMoves
 	ld c, NUM_MOVES
 
 .checkmove
