@@ -4056,11 +4056,6 @@ rept 4
 	ld [hli], a
 endr
 	ld [hl], a
-	ld hl, wPlayerUsedMoves
-	ld [hli], a
-	ld [hli], a
-	ld [hli], a
-	ld [hl], a
 	ld [wPlayerDisableCount], a
 	ld [wPlayerFuryCutterCount], a
 	ld [wPlayerProtectCount], a
@@ -4072,6 +4067,25 @@ endr
 	ld [wPlayerTurnsTaken], a
 	ld hl, wEnemySubStatus5
 	res SUBSTATUS_CANT_RUN, [hl]
+	; fallthrough
+
+LoadPartyUsedMoves:
+; Recall the moves this mon has already shown.
+	push de
+	ld a, [wCurBattleMon]
+	add a
+	add a ; NUM_MOVES
+	ld e, a
+	ld d, 0
+	ld hl, wPartyUsedMoves
+	add hl, de
+	ld de, wPlayerUsedMoves
+rept NUM_MOVES
+	ld a, [hli]
+	ld [de], a
+	inc de
+endr
+	pop de
 	ret
 
 BreakAttraction:

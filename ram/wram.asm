@@ -602,7 +602,7 @@ wLastEnemyMove:: db
 wPlayerFutureSightCount:: db
 wEnemyFutureSightCount:: db
 
-wGivingExperienceToExpShareHolders:: db
+wAICalculationFlags:: db
 
 wBackupEnemyMonBaseStats:: ds NUM_EXP_STATS
 wBackupEnemyMonCatchRate:: db
@@ -633,6 +633,9 @@ wSomeoneIsRampaging:: db
 
 wPlayerJustGotFrozen:: db
 wEnemyJustGotFrozen:: db
+wPartyUsedMoves::
+; wPlayerUsedMoves for each mon in the player's party
+	ds NUM_MOVES * PARTY_LENGTH
 wBattleEnd::
 
 

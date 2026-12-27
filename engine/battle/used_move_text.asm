@@ -222,5 +222,23 @@ UpdateUsedMoves:
 
 .quit
 ; list updated
+; copy it to this mon's slot, unless its moves aren't its own
+	ld a, [wPlayerSubStatus5]
+	bit SUBSTATUS_TRANSFORMED, a
+	jr nz, .done
+	ld a, [wCurBattleMon]
+	add a
+	add a ; NUM_MOVES
+	ld e, a
+	ld d, 0
+	ld hl, wPartyUsedMoves
+	add hl, de
+	ld de, wPlayerUsedMoves
+rept NUM_MOVES
+	ld a, [de]
+	ld [hli], a
+	inc de
+endr
+.done
 	pop bc
 	ret

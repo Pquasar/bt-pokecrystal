@@ -1,3 +1,5 @@
+DEF AI_GUESSED_MOVE_POWER EQU 95
+
 AIScoring: ; used only for BANK(AIScoring)
 
 
@@ -54,6 +56,11 @@ AI_Basic:
 	and a
 	jr nz, .discourage
 
+; Dismiss status moves if the player has a Substitute.
+	ld a, [wPlayerSubStatus4]
+	bit SUBSTATUS_SUBSTITUTE, a
+	jr nz, .discourage
+
 ; Dismiss status moves if the player is Safeguarded.
 	ld a, [wPlayerScreens]
 	bit SCREENS_SAFEGUARD, a
@@ -67,12 +74,6 @@ INCLUDE "data/battle/ai/status_only_effects.asm"
 
 
 AI_Setup:
-; Use stat-modifying moves on turn 1.
-
-; 50% chance to greatly encourage stat-up moves during the first turn of enemy's Pokemon.
-; 50% chance to greatly encourage stat-down moves during the first turn of player's Pokemon.
-; Almost 90% chance to greatly discourage stat-modifying moves otherwise.
-
 	ld hl, wEnemyAIMoveScores - 1
 	ld de, wEnemyMonMoves
 	ld b, NUM_MOVES + 1
@@ -91,54 +92,107 @@ AI_Setup:
 	ld a, [wEnemyMoveStruct + MOVE_EFFECT]
 
 	cp EFFECT_ATTACK_UP
-	jr c, .checkmove
-	cp EFFECT_EVASION_UP + 1
-	jr c, .statup
-
-;	cp EFFECT_ATTACK_DOWN - 1
-	jr z, .checkmove
-	cp EFFECT_EVASION_DOWN + 1
-	jr c, .statdown
-
+	jr z, .statup
+	cp EFFECT_SP_ATK_UP
+	jr z, .statup
 	cp EFFECT_ATTACK_UP_2
-	jr c, .checkmove
-	cp EFFECT_EVASION_UP_2 + 1
-	jr c, .statup
+	jr z, .statup
+	cp EFFECT_DEFENSE_UP_2
+	jr z, .statup
 
-;	cp EFFECT_ATTACK_DOWN_2 - 1
-	jr z, .checkmove
-	cp EFFECT_EVASION_DOWN_2 + 1
-	jr c, .statdown
+	cp EFFECT_ATTACK_DOWN
+	jr z, .statdown
+	cp EFFECT_ATTACK_DOWN_2
+	jr z, .statdown
+	cp EFFECT_DEFENSE_DOWN_2
+	jr z, .statdown
+	cp EFFECT_SPEED_DOWN_2
+	jr z, .statdown
+
+	cp EFFECT_SPEED_UP_2
+	jr z, .agility
 
 	jr .checkmove
 
 .statup
+; Never use stat-up moves if we can be OHKO
+	call CanPlayerOHKO
+	jr c, .dodiscourage
+
+; Don't use stat-up moves if the player 
+; has used a force switch move
+	ld b, EFFECT_FORCE_SWITCH
+	call PlayerHasMoveEffect
+	jr c, .dodiscourage
+
+; Don't use stat-up moves if we're slower and can be THKO, 
+; or the player has boosted attack stats
+	call AICompareSpeed
+	jr c, .continue
+
+	ld a, [wPlayerAtkLevel]
+	cp BASE_STAT_LEVEL + 2
+	jr nc, .dodiscourage
+
+	ld a, [wPlayerSAtkLevel]
+	cp BASE_STAT_LEVEL + 2
+	jr nc, .dodiscourage
+
+	call CanPlayerTHKO
+	jr c, .dodiscourage
+
+.continue
+; Don't use stat-up moves if we are below 1/2 HP
+	call AICheckEnemyHalfHP
+	jr nc, .discourage
+
 	ld a, [wEnemyTurnsTaken]
-	and a
-	jr nz, .discourage
+	cp 2
+	jr nc, .discourage
 
 	jr .encourage
 
+.agility
+; Never use stat-up moves if we can be OHKO
+	call CanPlayerOHKO
+	jr c, .dodiscourage
+	
+; Don't increase speed more than +2, or use after 2nd turn
+	ld a, [wEnemySpdLevel]
+	cp BASE_STAT_LEVEL + 2
+	jr nc, .discourage
+	
+	ld a, [wEnemyTurnsTaken]
+	cp 2
+	jr nc, .discourage
+
+	jr .checkmove
+
 .statdown
+; Don't use any stat-down moves if we can THKO
+	call CanAITHKO
+	jr c, .dodiscourage
+
 	ld a, [wPlayerTurnsTaken]
 	and a
 	jr nz, .discourage
 
 .encourage
+	dec [hl]
 	call AI_50_50
-	jr c, .checkmove
+	jp c, .checkmove
 
 	dec [hl]
-	dec [hl]
-	jr .checkmove
+	jp .checkmove
 
 .discourage
 	call Random
 	cp 12 percent
-	jr c, .checkmove
+	jp c, .checkmove
+.dodiscourage
 	inc [hl]
 	inc [hl]
-	jr .checkmove
+	jp .checkmove
 
 
 AI_Types:
@@ -161,6 +215,7 @@ AI_Types:
 
 	inc de
 	call AIGetEnemyMove
+	call AILoadHiddenPowerType
 
 	push hl
 	push bc
@@ -372,7 +427,6 @@ AI_Smart_EffectHandlers:
 	dbw EFFECT_MORNING_SUN,      AI_Smart_MorningSun
 	dbw EFFECT_SYNTHESIS,        AI_Smart_Synthesis
 	dbw EFFECT_MOONLIGHT,        AI_Smart_Moonlight
-	dbw EFFECT_HIDDEN_POWER,     AI_Smart_HiddenPower
 	dbw EFFECT_RAIN_DANCE,       AI_Smart_RainDance
 	dbw EFFECT_SUNNY_DAY,        AI_Smart_SunnyDay
 	dbw EFFECT_BELLY_DRUM,       AI_Smart_BellyDrum
@@ -387,12 +441,17 @@ AI_Smart_EffectHandlers:
 	dbw EFFECT_SOLARBEAM,        AI_Smart_Solarbeam
 	dbw EFFECT_THUNDER,          AI_Smart_Thunder
 	dbw EFFECT_FLY,              AI_Smart_Fly
+	dbw EFFECT_SPIKES,           AI_Smart_Spikes
 	db -1 ; end
 
 AI_Smart_Sleep:
-; Greatly encourage sleep inducing moves if the enemy has either Dream Eater or Nightmare.
-; 50% chance to greatly encourage sleep inducing moves otherwise.
+; If we have Spore, always encourage it
+	ld a, [wEnemyMoveStruct + MOVE_ANIM]
+	cp SPORE
+	jr z, .encourage
 
+; Greatly encourage sleep inducing moves
+; if the enemy has either Dream Eater or Nightmare.
 	ld b, EFFECT_DREAM_EATER
 	call AIHasMoveEffect
 	jr c, .encourage
@@ -402,12 +461,11 @@ AI_Smart_Sleep:
 	ret nc
 
 .encourage
-	call AI_50_50
-	ret c
 	dec [hl]
 	dec [hl]
 	ret
 
+AI_Smart_DreamEater:
 AI_Smart_LeechHit:
 	push hl
 	ld a, 1
@@ -427,10 +485,9 @@ AI_Smart_LeechHit:
 	call AICheckEnemyMaxHP
 	ret c
 
-; 80% chance to encourage this move otherwise.
-	call AI_80_20
+; 50% chance to encourage this move otherwise.
+	call AI_50_50
 	ret c
-
 	dec [hl]
 	ret
 
@@ -438,7 +495,6 @@ AI_Smart_LeechHit:
 	call Random
 	cp 39 percent + 1
 	ret c
-
 	inc [hl]
 	ret
 
@@ -517,6 +573,7 @@ AI_Smart_LockOn:
 	ret
 
 .player_locked_on
+; Encourage low accuracy moves if we locked on the player
 	push hl
 	ld hl, wEnemyAIMoveScores - 1
 	ld de, wEnemyMonMoves
@@ -562,18 +619,22 @@ AI_Smart_Selfdestruct:
 	jr nz, .discourage
 
 .notlastmon
+; Greatly discourage this move if the player is behind a substitute.
+    ld a, [wPlayerSubStatus4]
+	bit SUBSTATUS_SUBSTITUTE, a	
+	jr nz, .discourage
+
 ; Greatly discourage this move if enemy's HP is above 50%.
 	call AICheckEnemyHalfHP
 	jr c, .discourage
 
-; Do nothing if enemy's HP is below 25%.
+; Encourage this move if the enemy's HP is below 25%.
 	call AICheckEnemyQuarterHP
-	ret nc
+	jr nc, .encourage
 
 ; If enemy's HP is between 25% and 50%,
-; over 90% chance to greatly discourage this move.
-	call Random
-	cp 8 percent
+; 80% chance to greatly discourage this move.
+	call AI_80_20
 	ret c
 
 .discourage
@@ -582,15 +643,7 @@ AI_Smart_Selfdestruct:
 	inc [hl]
 	ret
 
-AI_Smart_DreamEater:
-; 90% chance to greatly encourage this move.
-; The AI_Basic layer will make sure that
-; Dream Eater is only used against sleeping targets.
-	call Random
-	cp 10 percent
-	ret c
-	dec [hl]
-	dec [hl]
+.encourage
 	dec [hl]
 	ret
 
@@ -707,14 +760,14 @@ AI_Smart_EvasionUp:
 AI_Smart_AlwaysHit:
 ; 80% chance to greatly encourage this move if either...
 
-; ...enemy's accuracy level has been lowered three or more stages
+; ...enemy's accuracy level has been lowered two or more stages
 	ld a, [wEnemyAccLevel]
-	cp BASE_STAT_LEVEL - 2
+	cp BASE_STAT_LEVEL - 1
 	jr c, .encourage
 
-; ...or player's evasion level has been raised three or more stages.
+; ...or player's evasion level has been raised two or more stages.
 	ld a, [wPlayerEvaLevel]
-	cp BASE_STAT_LEVEL + 3
+	cp BASE_STAT_LEVEL + 2
 	ret c
 
 .encourage
@@ -872,7 +925,7 @@ AI_Smart_AccuracyDown:
 	ret
 
 AI_Smart_ResetStats:
-; 85% chance to encourage this move if any of enemy's stat levels is lower than -2.
+; 85% chance to encourage this move if any of enemy's stat levels is lower than -1.
 	push hl
 	ld hl, wEnemyAtkLevel
 	ld c, NUM_LEVEL_STATS
@@ -880,11 +933,11 @@ AI_Smart_ResetStats:
 	dec c
 	jr z, .enemystatsdone
 	ld a, [hli]
-	cp BASE_STAT_LEVEL - 2
+	cp BASE_STAT_LEVEL - 1
 	jr c, .encourage
 	jr .enemystatsloop
 
-; 85% chance to encourage this move if any of player's stat levels is higher than +2.
+; 85% chance to encourage this move if any of player's stat levels is higher than +1.
 .enemystatsdone
 	ld hl, wPlayerAtkLevel
 	ld c, NUM_LEVEL_STATS
@@ -892,7 +945,7 @@ AI_Smart_ResetStats:
 	dec c
 	jr z, .discourage
 	ld a, [hli]
-	cp BASE_STAT_LEVEL + 3
+	cp BASE_STAT_LEVEL + 2
 	jr c, .playerstatsloop
 
 .encourage
@@ -904,45 +957,76 @@ AI_Smart_ResetStats:
 	ret
 
 ; Discourage this move if neither:
-; Any of enemy's stat levels is lower than -2.
-; Any of player's stat levels is higher than +2.
+; Any of enemy's stat levels are lower than -1.
+; Any of player's stat levels are higher than +1.
 .discourage
 	pop hl
+	inc [hl]
+	inc [hl]
 	inc [hl]
 	ret
 
 AI_Smart_Bide:
-; 90% chance to discourage this move unless enemy's HP is full.
+; Just discourage bide if we don't know the player's moves
+	ld a, [wPlayerUsedMoves]
+	and a
+	jp z, AIDiscourageMove
 
-	call AICheckEnemyMaxHP
-	ret c
-	call Random
-	cp 10 percent
-	ret c
-	inc [hl]
-	ret
+; Discourage this move if the player can THKO
+	call CanPlayerTHKO
+	ret nc
+	jp AIDiscourageMove
 
 AI_Smart_ForceSwitch:
-; Whirlwind, Roar.
+; Don't use this move if we know the player can OHKO
+	call CanPlayerOHKO
+	jr c, .discourage
 
-; Discourage this move if the player has not shown
-; a super-effective move against the enemy.
-; Consider player's type(s) if its moves are unknown.
-
+; Don't use this move if the player has only one pokemon left
 	push hl
-	callfar CheckPlayerMoveTypeMatchups
-	ld a, [wEnemyAISwitchScore]
-	cp BASE_AI_SWITCH_SCORE
+	call AICheckLastPlayerMon
 	pop hl
-	ret c
+	jp z, AIDiscourageMove
+
+; Encourage this move if the player's attack levels are +2 or higher
+	ld a, [wPlayerAtkLevel]
+	cp BASE_STAT_LEVEL + 2
+	jr nc, .encourage
+
+	ld a, [wPlayerSAtkLevel]
+	cp BASE_STAT_LEVEL + 2
+	jr nc, .encourage
+
+; Encourage this move if spikes were set on the player
+	ld a, [wPlayerScreens]
+	bit SCREENS_SPIKES, a
+	jr nz, .encourage
+.discourage
 	inc [hl]
+	ret
+.encourage
+	dec [hl]
 	ret
 
 AI_Smart_Heal:
 AI_Smart_MorningSun:
 AI_Smart_Synthesis:
 AI_Smart_Moonlight:
-; 90% chance to greatly encourage this move if enemy's HP is below 25%.
+; If the move is Rest, encourage it if the enemy has a status condition
+; and is below 1/2 HP
+	ld a, [wEnemyMoveStruct + MOVE_ANIM]
+	cp REST
+	jr nz, .not_rest
+
+    ld a, [wEnemyMonStatus]
+	and a
+    jr z, .not_rest
+
+    call AICheckEnemyHalfHP
+	jr nc, .encourage
+
+.not_rest
+; Greatly encourage this move if enemy's HP is below 25%.
 ; Discourage this move if enemy's HP is higher than 50%.
 ; Do nothing otherwise.
 
@@ -954,30 +1038,43 @@ AI_Smart_Moonlight:
 	ret
 
 .encourage
-	call Random
-	cp 10 percent
-	ret c
 	dec [hl]
+	call Random
+	cp 20 percent + 1
+	ret c
 	dec [hl]
 	ret
 
 AI_Smart_Toxic:
-AI_Smart_LeechSeed:
-; Discourage this move if player's HP is below 50%.
+	ld b, REST
+	call PlayerHasUsedMove
+	jr nc, AI_Smart_LeechSeed
+	inc [hl]
+	ret
 
-	call AICheckPlayerHalfHP
+AI_Smart_LeechSeed:
+; Discourage this move if player's HP is below 25%.
+
+	call AICheckPlayerQuarterHP
 	ret c
 	inc [hl]
 	ret
 
 AI_Smart_LightScreen:
-AI_Smart_Reflect:
-; Over 90% chance to discourage this move unless enemy's HP is full.
+; Discourage if the player is Physical
+	call IsPlayerPhysicalOrSpecial
+	ret nc
+	inc [hl]
+	ret
 
-	call AICheckEnemyMaxHP
-	ret c
-	call Random
-	cp 8 percent
+AI_Smart_Reflect:
+; Do nothing if the player's attack stage is 1 or higher
+	ld a, [wPlayerAtkLevel]
+	cp BASE_STAT_LEVEL + 1
+	ret nc
+
+; Discourage if the player is Special
+	call IsPlayerPhysicalOrSpecial
 	ret c
 	inc [hl]
 	ret
@@ -1010,8 +1107,12 @@ AI_Smart_TrapTarget:
 	bit SUBSTATUS_TOXIC, a
 	jr nz, .encourage
 
+	ld a, [wBattleMonStatus]
+	bit PAR, a
+	jr nz, .encourage
+
 	ld a, [wPlayerSubStatus1]
-	and 1 << SUBSTATUS_IN_LOVE | 1 << SUBSTATUS_ROLLOUT | 1 << SUBSTATUS_IDENTIFIED | 1 << SUBSTATUS_NIGHTMARE
+	and 1 << SUBSTATUS_IN_LOVE | 1 << SUBSTATUS_IDENTIFIED | 1 << SUBSTATUS_NIGHTMARE
 	jr nz, .encourage
 
 ; Else, 50% chance to greatly encourage this move if it's the player's Pokemon first turn.
@@ -1027,14 +1128,13 @@ AI_Smart_TrapTarget:
 	ret
 
 .encourage
-	call AICheckEnemyQuarterHP
-	ret nc
-	call AI_50_50
+	call AI_80_20
 	ret c
 	dec [hl]
 	dec [hl]
 	ret
 
+AI_Smart_SkullBash:
 AI_Smart_RazorWind:
 AI_Smart_Unused2B:
 	ld a, [wEnemySubStatus1]
@@ -1109,9 +1209,9 @@ AI_Smart_SpDefenseUp2:
 	call AICheckEnemyHalfHP
 	jr nc, .discourage
 
-; Discourage this move if enemy's special defense level is higher than +3.
+; Discourage this move if enemy's special defense level is +3 or higher.
 	ld a, [wEnemySDefLevel]
-	cp BASE_STAT_LEVEL + 4
+	cp BASE_STAT_LEVEL + 3
 	jr nc, .discourage
 
 ; 80% chance to greatly encourage this move if
@@ -1155,6 +1255,52 @@ AI_Smart_Fly:
 	dec [hl]
 	ret
 
+AI_Smart_DefenseDown:
+; Find which of the AI's moves does the most damage
+	push hl
+	push de
+	call GetAIStrongestMove
+	pop de
+	pop hl
+
+; If there is none, discourage if there are no other pokemon in the AI party
+	and a
+	jr nz, .exists_strongest_move
+
+	push hl
+	farcall FindAliveEnemyMons
+	pop hl
+	ret nc
+	jr .discourage
+
+.exists_strongest_move
+; If there is a strongest move, do nothing if the power is 0
+	call AIGetEnemyMove
+	ld a, [wEnemyMoveStruct + MOVE_POWER]
+	and a
+	ret z
+
+; If our strongest move against the player is special, discourage
+	ld a, [wEnemyMoveStruct + MOVE_TYPE]
+	cp SPECIAL
+	jr nc, .discourage
+
+; If this is not our first turn
+	ld a, [wEnemyTurnsTaken]
+	and a
+	jr nz, .discourage
+
+	dec [hl]
+	call AI_50_50
+	ret c
+	dec [hl]
+	ret
+
+.discourage
+	inc [hl]
+	inc [hl]
+	ret
+
 AI_Smart_SuperFang:
 ; Discourage this move if player's HP is below 25%.
 
@@ -1164,16 +1310,18 @@ AI_Smart_SuperFang:
 	ret
 
 AI_Smart_Paralyze:
-; 50% chance to discourage this move if player's HP is below 25%.
+; Discourage this move if player's HP is below 25%.
 	call AICheckPlayerQuarterHP
 	jr nc, .discourage
 
+; Discourage this move if enemy's HP is below 25%.
+	call AICheckEnemyQuarterHP
+	jr nc, .discourage
+
 ; 80% chance to greatly encourage this move
-; if enemy is slower than player and its HP is above 25%.
+; if enemy is slower than player
 	call AICompareSpeed
 	ret c
-	call AICheckEnemyQuarterHP
-	ret nc
 	call AI_80_20
 	ret c
 	dec [hl]
@@ -1213,10 +1361,21 @@ AI_Smart_SpeedDownHit:
 
 AI_Smart_Substitute:
 ; Dismiss this move if enemy's HP is below 50%.
-
 	call AICheckEnemyHalfHP
+	jp nc, AIDiscourageMove
+
+; Encourage this move if the player is paralyzed
+	ld a, [wBattleMonStatus]
+	bit PAR, a
+	jr z, .maybe_discourage
+	dec [hl]
+	ret
+
+.maybe_discourage
+	call AI_50_50
 	ret c
-	jp AIDiscourageMove
+	inc [hl]
+	ret
 
 AI_Smart_HyperBeam:
 	call AICheckEnemyHalfHP
@@ -1268,11 +1427,6 @@ AI_Smart_Rage:
 ; If enemy's Rage is not building, discourage this move if enemy's HP is below 50%.
 	call AICheckEnemyHalfHP
 	jr nc, .discourage
-
-; 20% chance to encourage this move otherwise.
-	call AI_80_20
-	ret nc
-	dec [hl]
 	ret
 
 .discourage
@@ -1447,15 +1601,13 @@ AI_Smart_Encore:
 INCLUDE "data/battle/ai/encore_moves.asm"
 
 AI_Smart_PainSplit:
-; Discourage this move if [enemy's current HP * 2 > player's current HP].
+; Discourage this move if [enemy's current HP > player's current HP].
 
 	push hl
 	ld hl, wEnemyMonHP
 	ld b, [hl]
 	inc hl
 	ld c, [hl]
-	sla c
-	rl b
 	ld hl, wBattleMonHP + 1
 	ld a, [hld]
 	cp c
@@ -1469,22 +1621,15 @@ AI_Smart_PainSplit:
 AI_Smart_Snore:
 AI_Smart_SleepTalk:
 ; Greatly encourage this move if enemy is fast asleep.
-; Greatly discourage this move otherwise.
+; Greatly discourage this move otherwise, or about to wake up
 
 	ld a, [wEnemyMonStatus]
 	and SLP_MASK
 	cp 1
-	jr z, .discourage
-
+	jp z, AIDiscourageMove
+rept 4
 	dec [hl]
-	dec [hl]
-	dec [hl]
-	ret
-
-.discourage
-	inc [hl]
-	inc [hl]
-	inc [hl]
+endr
 	ret
 
 AI_Smart_DefrostOpponent:
@@ -1559,13 +1704,11 @@ AI_Smart_Spite:
 	jp AIDiscourageMove
 
 AI_Smart_DestinyBond:
-AI_Smart_Reversal:
-AI_Smart_SkullBash:
-; Discourage this move if enemy's HP is above 25%.
+; If the player is slower and can OHKO, encourage
+	ret
 
-	call AICheckEnemyQuarterHP
-	ret nc
-	inc [hl]
+AI_Smart_Reversal:
+; Should be handled by AI Aggressive
 	ret
 
 AI_Smart_HealBell:
@@ -1626,8 +1769,6 @@ AI_Smart_HealBell:
 
 
 AI_Smart_PriorityHit:
-	call AICompareSpeed
-	ret c
 
 ; Dismiss this move if the player is flying or underground.
 	ld a, [wPlayerSubStatus3]
@@ -1646,29 +1787,48 @@ AI_Smart_PriorityHit:
 	ld c, a
 	ld a, [wCurDamage]
 	ld b, a
+; Carry if damage >= HP
 	ld a, [wBattleMonHP + 1]
-	cp c
+	ld e, a
 	ld a, [wBattleMonHP]
-	sbc b
+	ld d, a
+	ld a, c
+	sub e
+	ld a, b
+	sbc d
+	ccf
+	jr nc, .cannot_ko
+	dec [hl]
+	dec [hl]
+	dec [hl]
+	ret
+
+.cannot_ko
+; If the enemy is faster than the player, do nothing
+	call AICompareSpeed
+	ret c
+
+; If the player cannot KO, do nothing
+	call CanPlayerOHKO
 	ret nc
+
 	dec [hl]
 	dec [hl]
 	dec [hl]
 	ret
 
 AI_Smart_Thief:
-; Don't use Thief unless it's the only move available.
+; Don't use Thief if the player has no item
 
-	ld a, [hl]
-	add $1e
-	ld [hl], a
+	ld a, [wBattleMonItem]
+	and a 
+	jp z, AIDiscourageMove
 	ret
 
 AI_Smart_Conversion2:
-; BUG: "Smart" AI discourages Conversion2 after the first turn (see docs/bugs_and_glitches.md)
 	ld a, [wLastPlayerMove]
 	and a
-	jr nz, .discourage
+	jr z, .discourage
 
 	push hl
 	dec a
@@ -1744,9 +1904,8 @@ AI_Smart_MeanLook:
 	pop hl
 	jp z, AIDiscourageMove
 
-; 80% chance to greatly encourage this move if the enemy is badly poisoned.
-; BUG: "Smart" AI encourages Mean Look if its own Pokémon is badly poisoned (see docs/bugs_and_glitches.md)
-	ld a, [wEnemySubStatus5]
+; 80% chance to greatly encourage this move if the player is badly poisoned.
+	ld a, [wPlayerSubStatus5]
 	bit SUBSTATUS_TOXIC, a
 	jr nz, .encourage
 
@@ -1802,11 +1961,11 @@ AICheckLastPlayerMon:
 	ret
 
 AI_Smart_Nightmare:
-; 50% chance to encourage this move.
+; 80% chance to encourage this move.
 ; The AI_Basic layer will make sure that
 ; Dream Eater is only used against sleeping targets.
 
-	call AI_50_50
+	call AI_80_20
 	ret c
 	dec [hl]
 	ret
@@ -1823,6 +1982,7 @@ endr
 	ret
 
 AI_Smart_Curse:
+; Handle Curse differently as a Ghost-type.
 	ld a, [wEnemyMonType1]
 	cp GHOST
 	jr z, .ghost_curse
@@ -1830,25 +1990,19 @@ AI_Smart_Curse:
 	cp GHOST
 	jr z, .ghost_curse
 
+; Discourage this move if the enemy is below 50% HP.
 	call AICheckEnemyHalfHP
-	jr nc, .discourage
+	jr nc, .greatly_discourage
 
+; Discourage this move if the player can THKO
+	call CanPlayerTHKO
+	jr c, .greatly_discourage
+
+; Discourage this move if the enemy's attack stat is + 3 or more.
 	ld a, [wEnemyAtkLevel]
-	cp BASE_STAT_LEVEL + 4
+	cp BASE_STAT_LEVEL + 3
 	jr nc, .discourage
-	cp BASE_STAT_LEVEL + 2
-	ret nc
 
-	ld a, [wBattleMonType1]
-	cp GHOST
-	jr z, .greatly_discourage
-	cp SPECIAL
-	ret nc
-	ld a, [wBattleMonType2]
-	cp SPECIAL
-	ret nc
-	call AI_80_20
-	ret c
 	dec [hl]
 	dec [hl]
 	ret
@@ -1863,6 +2017,7 @@ AI_Smart_Curse:
 	ret
 
 .ghost_curse
+; Don't use curse if the player is already cursed.
 	ld a, [wPlayerSubStatus1]
 	bit SUBSTATUS_CURSE, a
 	jp nz, AIDiscourageMove
@@ -1886,11 +2041,10 @@ AI_Smart_Curse:
 	jr z, .maybe_greatly_encourage
 
 .ghost_continue
-	call AICheckEnemyQuarterHP
-	jp nc, .highly_discourage
-
+; Curse costs a Ghost half of its max HP, so using it below 1/2 HP is fatal.
+; Greatly discourage this move if the enemy's HP is below 1/2.
 	call AICheckEnemyHalfHP
-	jr nc, .greatly_discourage
+	jr nc, .highly_discourage
 
 	call AICheckEnemyMaxHP
 	ret nc
@@ -1928,6 +2082,13 @@ AI_Smart_Protect:
 	bit SUBSTATUS_CHARGED, a
 	jr nz, .encourage
 
+; Encourage this move if the player's last move had the effect JUMP_KICK.
+	ld a, [wLastPlayerCounterMove]
+	cp JUMP_KICK
+	jr z, .encourage
+	cp HI_JUMP_KICK
+	jr z, .encourage
+
 ; Encourage this move if the player is affected by Toxic, Leech Seed, or Curse.
 	ld a, [wPlayerSubStatus5]
 	bit SUBSTATUS_TOXIC, a
@@ -1946,8 +2107,12 @@ AI_Smart_Protect:
 	cp 3
 	jr c, .discourage
 
-; 80% chance to encourage this move otherwise.
+; Maybe encourage this move otherwise.
+	jr .maybe_encourage
+
 .encourage
+	dec [hl]
+.maybe_encourage
 	call AI_80_20
 	ret c
 
@@ -2190,7 +2355,21 @@ AI_Smart_Rollout:
 	inc [hl]
 	ret
 
+AI_Smart_DefenseCurl:
+	ret
+
 AI_Smart_Swagger:
+	ld b, EFFECT_PSYCH_UP
+	call AIHasMoveEffect
+	jr nc, AI_Smart_Attract
+
+; If the player is a physical attacker, discourage
+	call IsPlayerPhysicalOrSpecial
+	jr nc, AI_Smart_Attract
+	inc [hl]
+	inc [hl]
+	ret
+
 AI_Smart_Attract:
 ; 80% chance to encourage this move during the first turn of player's Pokemon.
 ; 80% chance to discourage this move otherwise.
@@ -2252,9 +2431,34 @@ AI_Smart_Earthquake:
 	ret
 
 AI_Smart_BatonPass:
+; Encourage this move once for each stat boosted to +2 or more,
+; and once more if we have a substitute.
+	push hl
+	ld hl, wEnemyAtkLevel
+	ld b, 0 ; number of times to encourage this move
+	ld c, NUM_LEVEL_STATS
+.enemystatsloop
+	dec c
+	jr z, .check_substitute
+	ld a, [hli]
+	cp BASE_STAT_LEVEL + 2
+	jr c, .enemystatsloop
+	inc b
+	jr .enemystatsloop
+
+.check_substitute
+	ld a, [wEnemySubStatus4]
+	bit SUBSTATUS_SUBSTITUTE, a
+	jr z, .apply
+	inc b
+.apply
+	pop hl
+	ld a, [hl]
+	sub b
+	ld [hl], a
+
 ; Discourage this move if the player hasn't shown super-effective moves against the enemy.
 ; Consider player's type(s) if its moves are unknown.
-
 	push hl
 	callfar CheckPlayerMoveTypeMatchups
 	ld a, [wEnemyAISwitchScore]
@@ -2282,6 +2486,22 @@ AI_Smart_Pursuit:
 	dec [hl]
 	ret
 
+AI_Smart_Spikes:
+	; Encourage this move if spikes are not already up
+	ld a, [wPlayerScreens]
+	bit SCREENS_SPIKES, a
+	ret nz
+
+; Dismiss this move if the player has no other pokemon to switch in.
+	push hl
+	call AICheckLastPlayerMon
+	pop hl
+	jp z, AIDiscourageMove
+
+	dec [hl]
+	dec [hl]
+	ret
+
 AI_Smart_RapidSpin:
 ; 80% chance to greatly encourage this move if the enemy is
 ; trapped (Bind effect), seeded, or scattered with spikes.
@@ -2296,51 +2516,15 @@ AI_Smart_RapidSpin:
 
 	ld a, [wEnemyScreens]
 	bit SCREENS_SPIKES, a
-	ret z
+	jr z, .discourage
 
 .encourage
-	call AI_80_20
-	ret c
-
 	dec [hl]
 	dec [hl]
 	ret
 
-AI_Smart_HiddenPower:
-	push hl
-	ld a, 1
-	ldh [hBattleTurn], a
-
-; Calculate Hidden Power's type and base power based on enemy's DVs.
-	callfar HiddenPowerDamage
-	callfar BattleCheckTypeMatchup
-	pop hl
-
-; Discourage Hidden Power if not very effective.
-	ld a, [wTypeMatchup]
-	cp EFFECTIVE
-	jr c, .bad
-
-; Discourage Hidden Power if its base power is lower than 50.
-	ld a, d
-	cp 50
-	jr c, .bad
-
-; Encourage Hidden Power if super-effective.
-	ld a, [wTypeMatchup]
-	cp EFFECTIVE + 1
-	jr nc, .good
-
-; Encourage Hidden Power if its base power is 70.
-	ld a, d
-	cp 70
-	ret c
-
-.good
-	dec [hl]
-	ret
-
-.bad
+; Discourage otherwise
+.discourage
 	inc [hl]
 	ret
 
@@ -2437,12 +2621,17 @@ AIGoodWeatherType:
 INCLUDE "data/battle/ai/sunny_day_moves.asm"
 
 AI_Smart_BellyDrum:
-; Dismiss this move if enemy's attack is higher than +2 or if enemy's HP is below 50%.
+; Dismiss this move if enemy's attack is higher than +1 or if enemy's HP is below 50%.
 ; Else, discourage this move if enemy's HP is not full.
 
 	ld a, [wEnemyAtkLevel]
-	cp BASE_STAT_LEVEL + 3
+	cp BASE_STAT_LEVEL + 2
 	jr nc, .discourage
+
+; don't use if player is behind a substitute
+    ld a, [wPlayerSubStatus4]
+	bit SUBSTATUS_SUBSTITUTE, a	
+	jr nz, .discourage
 
 	call AICheckEnemyMaxHP
 	ret c
@@ -2675,6 +2864,35 @@ AI_Smart_Thunder:
 	inc [hl]
 	ret
 
+AI_Smart_LevelDamage:
+; Discourage if the player's level * 3 < it's hp
+; needs to be tested
+
+; Load the level in a
+	push bc
+	push hl
+	ld hl, wBattleMonLevel
+	ld a, [hli]
+	ld h, [hl]
+	ld l, a
+
+; Multiply the level by 3
+	ld b, h
+	ld c, l
+	add hl, hl 
+	add hl, bc 
+	ld hl, wBattleMonHP + 1
+	ld a, [hld]
+	cp b
+	ld a, [hl]
+	sbc b
+	pop bc
+	pop hl
+	ret c
+	inc [hl]
+	inc [hl]
+	ret
+
 AICompareSpeed:
 ; Return carry if enemy is faster than player.
 
@@ -2750,6 +2968,7 @@ AICheckPlayerHalfHP:
 	ret
 
 AICheckEnemyHalfHP:
+; Carry if the enemy's HP is above 1/2
 	push hl
 	push de
 	push bc
@@ -2771,6 +2990,7 @@ AICheckEnemyHalfHP:
 	ret
 
 AICheckEnemyQuarterHP:
+; Carry if the enemy's HP is above 1/4
 	push hl
 	push de
 	push bc
@@ -2953,10 +3173,12 @@ AI_Aggressive:
 	push de
 	push bc
 	call AIGetEnemyMove
+; Skip this move if it has 0 power
 	ld a, [wEnemyMoveStruct + MOVE_POWER]
 	and a
 	jr z, .nodamage
 	call AIDamageCalc
+	call AIPreferAccurateKO
 	pop bc
 	pop de
 	pop hl
@@ -3006,13 +3228,45 @@ AI_Aggressive:
 
 	call AIGetEnemyMove
 
+; This routine overrides the type matchup AI layer, since it's typically
+; superior to it. As a result, deal with ineffective moves here too which
+; is discouraged far more than other less damaging moves.
+	ld a, [wEnemyMoveStruct + MOVE_POWER]
+	and a
+	jr z, .skip_no_effect
+
+	call AILoadHiddenPowerType
+	push hl
+	push de
+	push bc
+	farcall BattleCheckTypeMatchup
+	pop bc
+	pop de
+	pop hl
+	ld a, [wTypeMatchup]
+	and a
+	call z, AIDiscourageMove
+
+; Don't skip certain 1 Power moves
+.skip_no_effect
+	ld a, [wEnemyMoveStruct + MOVE_EFFECT]
+	cp EFFECT_HIDDEN_POWER
+	jr z, .skip_certain_moves
+	cp EFFECT_SUPER_FANG
+	jr z, .skip_certain_moves
+	cp EFFECT_LEVEL_DAMAGE
+	jr z, .skip_certain_moves
+	cp EFFECT_RETURN
+	jr z, .skip_certain_moves
+
 ; Ignore this move if its power is 0 or 1.
-; Moves such as Seismic Toss, Hidden Power,
-; Counter and Fissure have a base power of 1.
+; Moves such as Seismic Toss, Counter and 
+; Fissure have a base power of 1.
 	ld a, [wEnemyMoveStruct + MOVE_POWER]
 	cp 2
 	jr c, .checkmove2
 
+.skip_certain_moves
 ; Ignore this move if it is reckless.
 	push hl
 	push de
@@ -3035,21 +3289,75 @@ AI_Aggressive:
 
 INCLUDE "data/battle/ai/reckless_moves.asm"
 
+AIPreferAccurateKO:
+; If the enemy's current move would KO the player, replace its damage in
+; wCurDamage with $ff00 + accuracy. This ranks every KO above any other
+; damage, and the most accurate KO above the rest.
+	ld a, [wBattleMonHP + 1]
+	ld c, a
+	ld a, [wCurDamage + 1]
+	sub c
+	ld a, [wBattleMonHP]
+	ld c, a
+	ld a, [wCurDamage]
+	sbc c
+	ret c ; damage < HP
+	ld a, $ff
+	ld [wCurDamage], a
+	ld a, [wEnemyMoveStruct + MOVE_ACC]
+	ld [wCurDamage + 1], a
+	ret
+
 AIDamageCalc:
+; Load the damage of the enemy's current move into wCurDamage.
 	ld a, 1
 	ldh [hBattleTurn], a
-	ld a, [wEnemyMoveStruct + MOVE_EFFECT]
+	; fallthrough
+
+AIDamageCalcForTurn:
+; Same, but for whoever's turn it is in hBattleTurn.
+	ld a, BATTLE_VARS_MOVE_EFFECT
+	call GetBattleVar
+	cp EFFECT_HIDDEN_POWER
+	jr z, .hidden_power
+	cp EFFECT_RETURN
+	jr z, .return
+	cp EFFECT_REVERSAL
+	jr z, .reversal
 	ld de, 1
 	ld hl, ConstantDamageEffects
 	call IsInArray
-	jr nc, .notconstant
+	jr c, .constant
+
+	callfar BattleCommand_DamageStats
+	jr .damage_calc
+
+.hidden_power
+	callfar HiddenPowerDamage
+	jr .damage_calc
+
+.return
+	callfar BattleCommand_DamageStats
+	callfar BattleCommand_HappinessPower
+.damage_calc
+	callfar BattleCommand_DamageCalc
+	jr .stab
+
+.reversal
 	callfar BattleCommand_ConstantDamage
+.stab
+	callfar BattleCommand_Stab
 	ret
 
-.notconstant
-	callfar EnemyAttackDamage
-	callfar BattleCommand_DamageCalc
-	callfar BattleCommand_Stab
+.constant
+; These ignore type effectiveness, except for immunity
+	callfar BattleCommand_ConstantDamage
+	callfar BattleCheckTypeMatchup
+	ld a, [wTypeMatchup]
+	and a
+	ret nz
+	ld [wCurDamage], a
+	ld [wCurDamage + 1], a
 	ret
 
 INCLUDE "data/battle/ai/constant_damage_effects.asm"
@@ -3086,10 +3394,9 @@ AI_Cautious:
 	pop hl
 	jr nc, .loop
 
-; BUG: "Cautious" AI may fail to discourage residual moves (see docs/bugs_and_glitches.md)
 	call Random
 	cp 90 percent + 1
-	ret nc
+	jr nc, .loop
 
 	inc [hl]
 	jr .loop
@@ -3120,10 +3427,11 @@ AI_Status:
 	jr z, .poisonimmunity
 	cp EFFECT_POISON
 	jr z, .poisonimmunity
-	cp EFFECT_SLEEP
-	jr z, .typeimmunity
 	cp EFFECT_PARALYZE
 	jr z, .typeimmunity
+	call AILoadHiddenPowerType
+	cp EFFECT_LEECH_SEED
+	jr z, .leechseedimmunity
 
 	ld a, [wEnemyMoveStruct + MOVE_POWER]
 	and a
@@ -3137,6 +3445,15 @@ AI_Status:
 	jr z, .immune
 	ld a, [wBattleMonType2]
 	cp POISON
+	jr z, .immune
+	jr .typeimmunity
+
+.leechseedimmunity
+	ld a, [wBattleMonType1]
+	cp GRASS
+	jr z, .immune
+	ld a, [wBattleMonType2]
+	cp GRASS
 	jr z, .immune
 
 .typeimmunity
@@ -3207,13 +3524,20 @@ AI_Risky:
 	ld e, a
 	ld a, [wCurDamage]
 	ld d, a
+; Carry if damage >= HP
 	ld a, [wBattleMonHP + 1]
-	cp e
+	ld c, a
 	ld a, [wBattleMonHP]
-	sbc d
+	ld b, a
+	ld a, e
+	sub c
+	ld a, d
+	sbc b
+	ccf
 	jr nc, .nextmove
 
 	pop hl
+; Encourage this move if it can KO the player
 rept 5
 	dec [hl]
 endr
@@ -3256,6 +3580,404 @@ AIGetEnemyMove:
 	pop de
 	pop hl
 	ret
+
+AILoadHiddenPowerType:
+; If the current move is Hidden Power, replace its type in
+; wEnemyMoveStruct with the real one, based on the enemy's DVs.
+	ld a, [wEnemyMoveStruct + MOVE_EFFECT]
+	cp EFFECT_HIDDEN_POWER
+	ret nz
+	push hl
+	push de
+	push bc
+	ld a, 1
+	ldh [hBattleTurn], a
+	callfar HiddenPowerDamage
+	pop bc
+	pop de
+	pop hl
+	ret
+
+PlayerHasUsedMove:
+; Return carry if the player's current mon has shown move b.
+	push hl
+	push bc
+	ld hl, wPlayerUsedMoves
+	ld c, NUM_MOVES
+.loop
+	ld a, [hli]
+	cp b
+	jr z, .found
+	dec c
+	jr nz, .loop
+	pop bc
+	pop hl
+	and a
+	ret
+
+.found
+	pop bc
+	pop hl
+	scf
+	ret
+
+PlayerHasMoveEffect:
+; Return carry if the player has move b.
+
+	push hl
+	ld hl, wBattleMonMoves
+	ld c, NUM_MOVES
+
+.checkmove
+	ld a, [hli]
+	and a
+	jr z, .no
+
+	call AIGetPlayerMove
+
+	ld a, [wPlayerMoveStruct + MOVE_EFFECT]
+	cp b
+	jr z, .yes
+
+	dec c
+	jr nz, .checkmove
+
+.no
+	pop hl
+	and a
+	ret
+
+.yes
+	pop hl
+	scf
+	ret
+
+AIGetPlayerMove:
+; Load attributes of move a into ram
+
+	push hl
+	push de
+	push bc
+	dec a
+	ld hl, Moves
+	ld bc, MOVE_LENGTH
+	call AddNTimes
+
+	ld de, wPlayerMoveStruct
+	ld a, BANK(Moves)
+	call FarCopyBytes
+
+	pop bc
+	pop de
+	pop hl
+	ret
+
+IsPlayerPhysicalOrSpecial:
+; If the player is a physical attacker, set the carry flag
+	push hl
+; Get the pointer for the player's Pokémon's base Attack
+	ld a, [wBattleMonSpecies]
+	dec a
+	ld hl, BaseData + BASE_ATK
+	ld bc, BASE_DATA_SIZE
+	call AddNTimes
+; Get the Pokémon's base Attack
+	ld a, BANK(BaseData)
+	call GetFarByte
+	ld d, a
+; Get the pointer for the player's Pokémon's base Sp. Attack
+	ld bc, BASE_SAT - BASE_ATK
+	add hl, bc
+; Get the Pokémon's base Sp. Attack
+	ld a, BANK(BaseData)
+	call GetFarByte
+	pop hl
+	cp d
+	jr c, .physical_player
+	xor a
+	ret
+
+.physical_player
+	scf
+	ret
+
+IsAIPhysicalOrSpecial:
+; If Attack > Sp. Attack, set the carry flag
+	push bc
+; Compare the high byte of the enemy's attack stats
+	ld a, [wEnemyMonAttack]
+	ld b, a
+	ld a, [wEnemyMonSpclAtk]
+	cp b
+	pop bc
+	jr c, .physical_ai 
+	jr nz, .special_ai 
+	push bc
+; Compare the low byte
+	ld a, [wEnemyMonAttack + 1]
+	ld b, a
+	ld a, [wEnemyMonSpclAtk + 1]
+	cp b
+	pop bc
+	jr c, .physical_ai 
+.special_ai
+    xor a
+    ret
+.physical_ai
+    scf
+    ret
+
+CanPlayerOHKO:
+	push hl
+	ld hl, wAICalculationFlags
+	res 0, [hl]
+	pop hl
+	jr CanPlayerKO
+
+CanPlayerTHKO:
+	push hl
+	ld hl, wAICalculationFlags
+	set 0, [hl]
+	pop hl
+
+CanPlayerKO:
+; Return carry if the player has a move that can OHKO/THKO the enemy from current HP.
+; Considers moves the player has already used. If there are still unknown moves,
+; also assume an average move of each of the player's types.
+; Preserves bc, de and hl.
+	push hl
+	push de
+	push bc
+	ld de, wPlayerUsedMoves
+	ld b, NUM_MOVES
+.loop_ko_moves
+	ld a, [de]
+	and a
+	jr z, .guess
+	inc de
+	call AIGetPlayerMove
+	ld a, [wPlayerMoveStruct + MOVE_POWER]
+	and a
+	jr z, .next_move
+
+; Exclude certain moves from consideration
+	push de
+	push bc
+	ld a, [wPlayerMoveStruct + MOVE_EFFECT]
+	ld hl, ExcludeOHKOTHKO
+	ld de, 1
+	call IsInArray
+	pop bc
+	pop de
+	jr c, .next_move
+
+	call .CheckMove
+	jr c, .done
+.next_move
+	dec b
+	jr nz, .loop_ko_moves
+	; all 4 moves are known, so there's nothing to guess
+	and a
+	jr .done
+
+.guess
+	ld a, [wBattleMonType1]
+	call .CheckGuess
+	jr c, .done
+	ld a, [wBattleMonType1]
+	ld b, a
+	ld a, [wBattleMonType2]
+	cp b
+	call nz, .CheckGuess
+	jr c, .done
+	and a
+
+.done
+; The AI expects it to be the enemy's turn. "ld" keeps the carry flag
+	ld a, 1
+	ldh [hBattleTurn], a
+	pop bc
+	pop de
+	pop hl
+	ret
+
+.CheckGuess:
+; Same as .CheckMove, for an assumed move of type a.
+	ld hl, wPlayerMoveStruct
+	ld [hl], POUND ; any move but Struggle
+	inc hl
+	ld [hl], EFFECT_NORMAL_HIT
+	inc hl
+	ld [hl], AI_GUESSED_MOVE_POWER
+	inc hl
+	ld [hl], a
+	; fallthrough
+
+.CheckMove:
+; Return carry if the move in wPlayerMoveStruct does enough damage.
+	push de
+	push bc
+	xor a
+	ldh [hBattleTurn], a
+	call AIDamageCalcForTurn
+	ld a, [wCurDamage + 1]
+	ld c, a
+	ld a, [wCurDamage]
+	ld b, a
+	ld a, [wAICalculationFlags]
+	and %00000001
+	jr z, .compare
+; Double the damage value if we're calculating a THKO
+	sla c
+	rl b
+.compare
+; Carry if damage >= HP
+	ld a, [wEnemyMonHP + 1]
+	ld e, a
+	ld a, [wEnemyMonHP]
+	ld d, a
+	ld a, c
+	sub e
+	ld a, b
+	sbc d
+	ccf
+	pop bc
+	pop de
+	ret
+
+ExcludeOHKOTHKO:
+	db EFFECT_SELFDESTRUCT
+	db EFFECT_SOLARBEAM
+	db EFFECT_SKULL_BASH
+	db EFFECT_SKY_ATTACK
+	db EFFECT_FLY
+	db EFFECT_SUPER_FANG
+	db EFFECT_PSYWAVE
+	db -1 ; end
+
+CanAITHKO:
+	push de
+	push bc
+; Return carry if the AI has a move that can THKO the player from current HP.
+	ld de, wEnemyMonMoves
+	ld c, NUM_MOVES + 1
+.loop_enemy_moves
+	dec c
+	jr z, .cannot_thko
+	ld a, [de]
+	inc de
+	and a
+	jr z, .cannot_thko
+	push de
+	push bc
+	push hl
+	call AIGetEnemyMove
+	ld a, [wEnemyMoveStruct + MOVE_POWER]
+	and a
+	jr z, .nextmove
+; Don't consider certain moves
+	ld a, [wEnemyMoveStruct + MOVE_EFFECT]
+	ld de, 1
+	ld hl, ExcludeOHKOTHKO
+	call IsInArray
+	jr c, .nextmove
+.checkko
+	call AIDamageCalc
+	ld a, [wCurDamage + 1]
+	ld e, a
+	ld a, [wCurDamage]
+	ld d, a
+	sla e
+	rl d
+; Carry if damage >= HP
+	ld a, [wBattleMonHP + 1]
+	ld c, a
+	ld a, [wBattleMonHP]
+	ld b, a
+	ld a, e
+	sub c
+	ld a, d
+	sbc b
+	ccf
+	pop hl
+	pop bc
+	pop de
+	jr nc, .loop_enemy_moves
+	pop bc
+	pop de
+	scf
+	ret
+
+.cannot_thko
+	pop bc
+	pop de
+	xor a
+	ret
+
+.nextmove
+	pop hl
+	pop bc
+	pop de
+	jr .loop_enemy_moves
+
+GetAIStrongestMove:
+; Figure out which attack does the most damage and put it in c.
+	ld hl, wEnemyMonMoves
+	ld bc, 0
+	ld de, 0
+.checkmove
+; If we're at move 5, we already have a strongest move
+	inc b
+	ld a, b
+	cp NUM_MOVES + 1
+	jr z, .gotstrongestmove
+
+; If the current move is empty, we already have a strongest move
+	ld a, [hli]
+	and a
+	jr z, .gotstrongestmove
+
+	push hl
+	push de
+	push bc
+	call AIGetEnemyMove
+; Skip this move if it has 0 power
+	ld a, [wEnemyMoveStruct + MOVE_POWER]
+	and a
+	jr z, .nodamage
+	call AIDamageCalc
+	pop bc
+	pop de
+	pop hl
+
+; Update current move if damage is highest so far
+	ld a, [wCurDamage + 1]
+	cp e
+	ld a, [wCurDamage]
+	sbc d
+	jr c, .checkmove
+
+	ld a, [wCurDamage + 1]
+	ld e, a
+	ld a, [wCurDamage]
+	ld d, a
+	ld c, b
+	jr .checkmove
+
+.nodamage
+	pop bc
+	pop de
+	pop hl
+	jr .checkmove
+
+.gotstrongestmove
+; now put it in a
+	ld hl, wEnemyMonMoves
+.loop
+	ld a, [hli]
+	dec c
+	ret z
+	jr .loop
 
 AI_80_20:
 	call Random
