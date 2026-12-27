@@ -63,8 +63,6 @@ LoadOpponentTrainerAndPokemon:
 
 LoadRandomBattleTowerMon:
 ; Copy BATTLETOWER_PARTY_LENGTH random sets to de.
-	ld a, BANK(sBTMonOfTrainers)
-	call OpenSRAM
 	ld c, BATTLETOWER_PARTY_LENGTH
 .loop
 	push bc
@@ -91,14 +89,6 @@ LoadRandomBattleTowerMon:
 	dec c
 	jr nz, .check_team
 
-	ld hl, sBTMonOfTrainers
-	ld c, BATTLETOWER_PARTY_LENGTH * 2
-.check_previous_teams
-	ld a, [hli]
-	cp b
-	jr z, .duplicate
-	dec c
-	jr nz, .check_previous_teams
 	pop hl
 
 	ld bc, BATTLETOWER_MON_STRUCT_LENGTH
@@ -108,27 +98,6 @@ LoadRandomBattleTowerMon:
 	dec c
 	jr nz, .loop
 
-	; Remember this team and the previous one
-	push de
-	ld hl, sBTMonPrevTrainer1
-	ld de, sBTMonPrevPrevTrainer1
-	ld bc, BATTLETOWER_PARTY_LENGTH
-	call CopyBytes
-	ld hl, wBT_OTMon1
-	ld de, sBTMonPrevTrainer1
-	ld a, BATTLETOWER_PARTY_LENGTH
-.save_species
-	push af
-	ld a, [hl]
-	ld [de], a
-	inc de
-	ld bc, BATTLETOWER_MON_STRUCT_LENGTH
-	add hl, bc
-	pop af
-	dec a
-	jr nz, .save_species
-	pop de
-	call CloseSRAM
 	ret
 
 .duplicate

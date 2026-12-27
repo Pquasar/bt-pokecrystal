@@ -429,6 +429,7 @@ EraseBattleTowerStatus:
 	call OpenSRAM
 	xor a
 	ld [sBattleTowerChallengeState], a
+	ld [sBTChallengeRound], a
 	jp CloseSRAM
 
 SaveData:

@@ -88,20 +88,19 @@ RunBattleTowerTrainer:
 	ld a, [wBattleResult]
 	ld [wScriptVar], a
 	and a ; WIN?
-	jr nz, .lost
+	jr z, .won
+	farcall BattleTowerChallengeLost
+	jr .done
+
+.won
 	ld a, BANK(sNrOfBeatenBattleTowerTrainers)
 	call OpenSRAM
 	ld a, [sNrOfBeatenBattleTowerTrainers]
 	ld [wNrOfBeatenBattleTowerTrainers], a
 	call CloseSRAM
-	ld hl, wStringBuffer3
-	ld a, [wNrOfBeatenBattleTowerTrainers]
-	add '1'
-	ld [hli], a
-	ld a, '@'
-	ld [hl], a
+	farcall BattleTowerChallengeWon
 
-.lost
+.done
 	pop af
 	ld [wInBattleTowerBattle], a
 	pop af
@@ -1066,22 +1065,12 @@ BattleTowerAction_15:
 	ret
 
 BattleTowerAction_LevelCheck:
-	ld a, BANK(s5_b2fb)
-	call OpenSRAM
-	ld a, [s5_b2fb]
-	call CloseSRAM
-	ld c, 10
-	call SimpleDivide
-	ld a, b
-	ld [wcd4f], a
+; Return BATTLETOWER_LEVEL if any party mon is above it, or 0 if not.
 	xor a
 	ld [wScriptVar], a
 	farcall BattleTower_LevelCheck
 	ret nc
-	ld a, BANK(s5_b2fb)
-	call OpenSRAM
-	ld a, [s5_b2fb]
-	call CloseSRAM
+	ld a, BATTLETOWER_LEVEL
 	ld [wScriptVar], a
 	ret
 

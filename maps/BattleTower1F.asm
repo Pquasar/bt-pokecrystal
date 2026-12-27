@@ -76,8 +76,14 @@ Script_Menu_ChallengeExplanationCancel:
 Script_ChooseChallenge:
 	setval BATTLETOWERACTION_RESETDATA ; ResetBattleTowerTrainerSRAM
 	special BattleTowerAction
+	special LoadBattleTowerRound
+	writetext Text_ChallengeRound
+	promptbutton
 	special CheckForBattleTowerRules
 	ifnotequal FALSE, Script_WaitButton
+	setval BATTLETOWERACTION_LEVEL_CHECK
+	special BattleTowerAction
+	ifnotequal 0, Script_AMonLevelExceeds
 	writetext Text_SaveBeforeEnteringBattleRoom
 	yesorno
 	iffalse Script_Menu_ChallengeExplanationCancel
@@ -87,9 +93,7 @@ Script_ChooseChallenge:
 	setscene SCENE_BATTLETOWER1F_NOOP
 	setval BATTLETOWERACTION_SET_EXPLANATION_READ ; set 1, [sBattleTowerSaveFileFlags]
 	special BattleTowerAction
-	special BattleTowerRoomMenu
-	ifequal $a, Script_Menu_ChallengeExplanationCancel
-	ifnotequal $0, Script_MobileError
+	special LoadBattleTowerRound
 	setval BATTLETOWERACTION_11
 	special BattleTowerAction
 	writetext Text_RightThisWayToYourBattleRoom
@@ -209,19 +213,14 @@ BattleTower_LeftWithoutSaving:
 BattleTower1FRentalReceptionistScript:
 	faceplayer
 	opentext
+	special LoadBattleTowerRound
 	writetext Text_RentalTeamOffer
 	yesorno
 	iffalse .Cancel
 	writetext Text_RentalTeamWarning
 	yesorno
 	iffalse .Cancel
-	writetext Text_RentalTeamWhichTier
-	loadmenu .TierMenuHeader
-	verticalmenu
-	closewindow
-	; B button = 0, CANCEL = NUM_BATTLETOWER_TIERS + 1
-	iffalse .Cancel
-	ifgreater NUM_BATTLETOWER_TIERS, .Cancel
+	special LoadBattleTowerRound
 	special GiveRentalTeam ; uses the tier in wScriptVar
 	writetext Text_RentalTeamReceived
 	playsound SFX_ITEM
@@ -235,20 +234,6 @@ BattleTower1FRentalReceptionistScript:
 	waitbutton
 	closetext
 	end
-
-.TierMenuHeader:
-	db MENU_BACKUP_TILES ; flags
-	menu_coords 0, 4, 9, TEXTBOX_Y - 1
-	dw .TierMenuData
-	db 1 ; default option
-
-.TierMenuData:
-; entries correspond to BATTLETOWER_TIER_* constants, plus 'Cancel'
-	db STATICMENU_CURSOR ; flags
-	db NUM_BATTLETOWER_TIERS + 1 ; items
-	db "PU@"
-	db "NU@"
-	db "CANCEL@"
 
 BattleTower1FYoungsterScript:
 	faceplayer
@@ -389,10 +374,10 @@ Text_BattleTowerIntroduction_1: ; unreferenced
 	cont "the BATTLE TOWER."
 
 	para "Each ROOM holds"
-	line "seven trainers."
+	line "ten trainers."
 
 	para "If you defeat the"
-	line "seven in a ROOM,"
+	line "ten in a ROOM,"
 
 	para "and you have a"
 	line "good record, you"
@@ -449,7 +434,7 @@ Text_BattleTowerIntroduction_2:
 	cont "the BATTLE TOWER."
 
 	para "Each ROOM holds"
-	line "seven trainers."
+	line "ten trainers."
 
 	para "Beat them all, and"
 	line "win a prize."
@@ -631,6 +616,18 @@ Text_YourMonWillBeHealedToFullHealth:
 	cont "health."
 	done
 
+Text_ChallengeRound:
+	text "You are now on"
+	line "round @"
+	text_decimal wStringBuffer3, 1, 2
+	text "."
+
+	para "You will face"
+	line "@"
+	text_ram wStringBuffer4
+	text " teams."
+	done
+
 Text_SwapMonOffer:
 	text "Swap one of your"
 	line "#MON for one of"
@@ -647,7 +644,7 @@ Text_SwapMonReceived:
 Text_NextUpOpponentNo:
 	text "Next up, opponent"
 	line "no.@"
-	text_ram wStringBuffer3
+	text_decimal wStringBuffer3, 1, 3
 	text ". Ready?"
 	done
 
@@ -753,7 +750,9 @@ Text_AMonLevelExceeds:
 Text_RentalTeamOffer:
 	text "Hello! Would you"
 	line "like to use a"
-	cont "rental team?"
+	cont "rental @"
+	text_ram wStringBuffer5
+	text " team?"
 	done
 
 Text_RentalTeamWarning:
@@ -763,11 +762,6 @@ Text_RentalTeamWarning:
 
 	para "They will be gone"
 	line "for good. OK?"
-	done
-
-Text_RentalTeamWhichTier:
-	text "Which tier would"
-	line "you like?"
 	done
 
 Text_RentalTeamReceived:

@@ -171,6 +171,9 @@ for n, 1, BATTLETOWER_PARTY_LENGTH + 1
 sBTMonPrevPrevTrainer{d:n}:: db
 endr
 
+; number of challenge rounds beaten in a row
+sBTChallengeRound:: db
+
 
 ; The PC boxes will not fit into one SRAM bank,
 ; so they use multiple SECTIONs

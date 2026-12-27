@@ -681,6 +681,7 @@ SECTION "Crystal Events", ROMX
 
 INCLUDE "engine/events/battle_tower/load_trainer.asm"
 INCLUDE "engine/events/battle_tower/swap_mon.asm"
+INCLUDE "engine/events/battle_tower/challenge.asm"
 INCLUDE "engine/events/odd_egg.asm"
 
 

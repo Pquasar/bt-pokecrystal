@@ -185,3 +185,4 @@ SpecialsPointers::
 	add_special UnusedDummySpecial ; unused
 	add_special GiveRentalTeam
 	add_special BattleTowerSwapMon
+	add_special LoadBattleTowerRound

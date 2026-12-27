@@ -1,0 +1,27 @@
+MACRO challenge_round
+; enemy tier, rental tier
+	assert (\1) >= 1 && (\1) <= NUM_BATTLETOWER_TIERS
+	assert (\2) >= 1 && (\2) <= NUM_BATTLETOWER_TIERS
+	db \1, \2
+ENDM
+
+BattleTowerChallengeRounds:
+; Each round is BATTLETOWER_STREAK_LENGTH battles long.
+	table_width 2
+	challenge_round BATTLETOWER_TIER_PU, BATTLETOWER_TIER_PU ; battles 1-10
+	challenge_round BATTLETOWER_TIER_NU, BATTLETOWER_TIER_NU ; battles 11-20
+	challenge_round BATTLETOWER_TIER_NU, BATTLETOWER_TIER_NU ; battles 21-30 (TODO: UU)
+	challenge_round BATTLETOWER_TIER_NU, BATTLETOWER_TIER_NU ; battles 31-40 (TODO: OU)
+	challenge_round BATTLETOWER_TIER_NU, BATTLETOWER_TIER_NU ; battles 41-50 (TODO: Ubers)
+; Free play (TODO: rentals get weaker as enemies get stronger)
+rept NUM_BATTLETOWER_ROUNDS - 5
+	challenge_round BATTLETOWER_TIER_NU, BATTLETOWER_TIER_NU
+endr
+	assert_table_length NUM_BATTLETOWER_ROUNDS
+
+BattleTowerTierNames:
+; entries correspond to BATTLETOWER_TIER_* constants
+	table_width BATTLETOWER_TIER_NAME_LENGTH
+	dname "PU", BATTLETOWER_TIER_NAME_LENGTH
+	dname "NU", BATTLETOWER_TIER_NAME_LENGTH
+	assert_table_length NUM_BATTLETOWER_TIERS
