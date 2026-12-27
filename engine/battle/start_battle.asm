@@ -65,6 +65,10 @@ PlayBattleMusic:
 	cp BATTLETYPE_ROAMING
 	jp z, .done
 
+	ld a, [wInBattleTowerBattle]
+	bit IN_BATTLE_TOWER_BATTLE_F, a
+	jp nz, .battletower
+
 	; Are we fighting a trainer?
 	ld a, [wOtherTrainerClass]
 	and a
@@ -147,6 +151,38 @@ PlayBattleMusic:
 	pop de
 	pop hl
 	ret
+
+.battletower
+; Already incremented for the current battle, so it's 1 in the first one
+	ld a, BANK(sNrOfBeatenBattleTowerTrainers)
+	call OpenSRAM
+	ld a, [sNrOfBeatenBattleTowerTrainers]
+	call CloseSRAM
+	ld c, 10
+	call SimpleDivide ; a = battle number % 10
+
+; Every 10th battle
+	ld de, MUSIC_CHAMPION_BATTLE
+	and a
+	jr z, .done
+; Every other 5th battle
+	cp 5
+	jr z, .battletower_gym
+
+	call Random
+	and 1
+	ld de, MUSIC_JOHTO_TRAINER_BATTLE
+	jr z, .done
+	ld de, MUSIC_KANTO_TRAINER_BATTLE
+	jr .done
+
+.battletower_gym
+	call Random
+	and 1
+	ld de, MUSIC_JOHTO_GYM_LEADER_BATTLE
+	jr z, .done
+	ld de, MUSIC_KANTO_GYM_LEADER_BATTLE
+	jr .done
 
 ClearBattleRAM:
 	xor a
