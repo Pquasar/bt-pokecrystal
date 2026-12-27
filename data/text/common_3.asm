@@ -1154,6 +1154,11 @@ _NeedFullPartyText::
 	para ""
 	done
 
+_BattleTowerSwapSameSpeciesText::
+	text "You can't have two"
+	line "of the same kind!"
+	prompt
+
 _TheMonMustAllBeDifferentKindsText::
 	text "The @"
 	text_ram wStringBuffer2

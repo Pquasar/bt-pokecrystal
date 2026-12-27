@@ -306,6 +306,23 @@ InitBattleTowerMon:
 	ld [hl], e
 	ret
 
+SetBattleTowerMonExp:
+; Set the exp of the party struct at de to match BATTLETOWER_LEVEL.
+; The base data of its species must already be loaded. Preserves de.
+	push de
+	ld d, BATTLETOWER_LEVEL
+	farcall CalcExpAtLevel
+	pop de
+	ld hl, MON_EXP
+	add hl, de
+	ldh a, [hProduct + 1]
+	ld [hli], a
+	ldh a, [hProduct + 2]
+	ld [hli], a
+	ldh a, [hProduct + 3]
+	ld [hl], a
+	ret
+
 GiveRentalTeam:
 ; Replace the player's party with random sets from tier [wScriptVar].
 	; Clear the whole party first, so nothing is left over from the old one
@@ -365,18 +382,9 @@ GiveRentalTeam:
 
 	; Exp must match the level, or it would change when using the PC
 	; InitBattleTowerMon already loaded the base data
-	ld d, BATTLETOWER_LEVEL
-	farcall CalcExpAtLevel
 	pop de
 	push de
-	ld hl, MON_EXP
-	add hl, de
-	ldh a, [hProduct + 1]
-	ld [hli], a
-	ldh a, [hProduct + 2]
-	ld [hli], a
-	ldh a, [hProduct + 3]
-	ld [hl], a
+	call SetBattleTowerMonExp
 
 	; OT name
 	ld a, [de]

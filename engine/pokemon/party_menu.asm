@@ -745,6 +745,9 @@ PartyMenuStrings:
 	dw ChooseAMonString ; Probably used to be ChooseAFemalePKMNString
 	dw ChooseAMonString ; Probably used to be ChooseAMalePKMNString
 	dw ToWhichPKMNString
+	dw ChooseAMonString ; unused (PARTYMENUACTION_MOBILE has its own text)
+	dw TakeWhichPKMNString
+	dw ReplaceWhichPKMNString
 
 ChooseAMonString:
 	db "Choose a #MON.@"
@@ -769,6 +772,12 @@ ChooseAMalePKMNString: ; unreferenced
 
 ToWhichPKMNString:
 	db "To which <PK><MN>?@"
+
+TakeWhichPKMNString:
+	db "Take which <PK><MN>?@"
+
+ReplaceWhichPKMNString:
+	db "Replace which <PK><MN>?@"
 
 YouHaveNoPKMNString:
 	db "You have no <PK><MN>!@"

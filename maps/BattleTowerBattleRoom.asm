@@ -37,6 +37,18 @@ Script_BattleRoomLoop:
 	ifnotequal $0, Script_FailedBattleTowerChallenge
 	readmem wNrOfBeatenBattleTowerTrainers
 	ifequal BATTLETOWER_STREAK_LENGTH, Script_BeatenAllTrainers
+	opentext
+	writetext Text_SwapMonOffer
+	yesorno
+	iffalse .NoSwap
+	special BattleTowerSwapMon
+	iffalse .NoSwap
+	writetext Text_SwapMonReceived
+	playsound SFX_ITEM
+	waitsfx
+	waitbutton
+.NoSwap
+	closetext
 	applymovement BATTLETOWERBATTLEROOM_YOUNGSTER, MovementData_BattleTowerBattleRoomOpponentWalksOut
 	warpsound
 	disappear BATTLETOWERBATTLEROOM_YOUNGSTER

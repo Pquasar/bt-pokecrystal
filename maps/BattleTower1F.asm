@@ -631,6 +631,19 @@ Text_YourMonWillBeHealedToFullHealth:
 	cont "health."
 	done
 
+Text_SwapMonOffer:
+	text "Swap one of your"
+	line "#MON for one of"
+	cont "your opponent's?"
+	done
+
+Text_SwapMonReceived:
+	text "<PLAYER> received"
+	line "@"
+	text_ram wStringBuffer4
+	text "!"
+	done
+
 Text_NextUpOpponentNo:
 	text "Next up, opponent"
 	line "no.@"
