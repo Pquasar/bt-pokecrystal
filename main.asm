@@ -151,7 +151,12 @@ SECTION "Enemy Trainers", ROMX
 
 INCLUDE "engine/battle/ai/items.asm"
 INCLUDE "engine/battle/ai/scoring.asm"
+INCLUDE "engine/battle/ai/switch_scoring.asm"
 INCLUDE "engine/battle/read_trainer_attributes.asm"
+
+
+SECTION "Enemy Trainer Parties", ROMX
+
 INCLUDE "engine/battle/read_trainer_party.asm"
 
 

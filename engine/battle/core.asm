@@ -915,6 +915,13 @@ Battle_PlayerFirst:
 	call SetEnemyTurn
 	callfar AI_SwitchOrTryItem
 	push af
+; A mon that just switched in may have fainted to Spikes
+	call HasEnemyFainted
+	jr nz, .enemy_ok
+	pop af
+	jp HandleEnemyMonFaint
+
+.enemy_ok
 	call PlayerTurn_EndOpponentProtectEndureDestinyBond
 	pop bc
 	ld a, [wForcedSwitch]
@@ -3206,188 +3213,64 @@ AddBattleParticipant:
 	predef_jump SmallFarFlagAction
 
 FindMonInOTPartyToSwitchIntoBattle:
-	ld b, -1
-	ld a, %000001
-	ld [wEnemyEffectivenessVsPlayerMons], a
-	ld [wPlayerEffectivenessVsEnemyMons], a
-.loop
-	ld hl, wEnemyEffectivenessVsPlayerMons
-	sla [hl]
-	inc hl ; wPlayerEffectivenessVsEnemyMons
-	sla [hl]
-	inc b
-	ld a, [wOTPartyCount]
-	cp b
-	jp z, ScoreMonTypeMatchups
-	ld a, [wCurOTMon]
-	cp b
-	jr z, .discourage
-	ld hl, wOTPartyMon1HP
-	push bc
-	ld a, b
-	call GetPartyLocation
-	ld a, [hli]
+; Return the party index of the AI's best replacement in b.
+	xor a
+	ld [wAISwitchCooldown], a
 	ld c, a
-	ld a, [hl]
-	or c
-	pop bc
-	jr z, .discourage
-	call LookUpTheEffectivenessOfEveryMove
-	call IsThePlayerMonTypesEffectiveAgainstOTMon
-	jr .loop
-
-.discourage
-	ld hl, wPlayerEffectivenessVsEnemyMons
-	set 0, [hl]
-	jr .loop
-
-LookUpTheEffectivenessOfEveryMove:
-	push bc
-	ld hl, wOTPartyMon1Moves
-	ld a, b
-	call GetPartyLocation
-	pop bc
-	ld e, NUM_MOVES + 1
-.loop
-	dec e
-	jr z, .done
+; If the active mon hasn't fainted, this is Baton Pass
+	ld hl, wEnemyMonHP
 	ld a, [hli]
+	or [hl]
+	jr z, .got_flags
+	ld c, 1 << AI_KEEP_STAT_LEVELS_F
+; The player has yet to move if the enemy went first
+	ld a, [wEnemyGoesFirst]
 	and a
-	jr z, .done
-	push hl
-	push de
-	push bc
-	dec a
-	ld hl, Moves
-	ld bc, MOVE_LENGTH
-	call AddNTimes
-	ld de, wEnemyMoveStruct
-	ld a, BANK(Moves)
-	call FarCopyBytes
+	jr z, .got_flags
+	set AI_FREE_HIT_F, c
+.got_flags
+	ld a, c
+	ld [wAICalculationFlags], a
+	callfar AIFindBestSwitch
+	ret
+
+LoadAISwitchCandidate:
+; Load party mon wCurPartyMon into wEnemyMon as it would be after switching in.
+	call LoadOTMonBattleData
+	ld a, [wEnemyMonSpecies]
+	ld [wTempEnemyMonSpecies], a
+
+	ld a, [wAICalculationFlags]
+	bit AI_KEEP_STAT_LEVELS_F, a
+	jr z, .spikes
+	ld a, TRUE
+	ld [wApplyStatLevelMultipliersToEnemy], a
+	call ApplyStatLevelMultiplierOnAllStats
+
+.spikes
+	ld a, [wEnemyScreens]
+	bit SCREENS_SPIKES, a
+	ret z
+	ld a, [wEnemyMonType1]
+	cp FLYING
+	ret z
+	ld a, [wEnemyMonType2]
+	cp FLYING
+	ret z
 	call SetEnemyTurn
-	callfar BattleCheckTypeMatchup
-	pop bc
-	pop de
-	pop hl
-	ld a, [wTypeMatchup]
-	cp EFFECTIVE + 1
-	jr c, .loop
-	ld hl, wEnemyEffectivenessVsPlayerMons
-	set 0, [hl]
-	ret
-.done
-	ret
-
-IsThePlayerMonTypesEffectiveAgainstOTMon:
-; Calculates the effectiveness of the types of the PlayerMon
-; against the OTMon
-	push bc
-	ld hl, wOTPartyCount
-	ld a, b
-	inc a
-	ld c, a
-	ld b, 0
-	add hl, bc
+	call GetEighthMaxHP
+	ld hl, wEnemyMonHP + 1
 	ld a, [hl]
-	dec a
-	ld hl, BaseData + BASE_TYPES
-	ld bc, BASE_DATA_SIZE
-	call AddNTimes
-	ld de, wEnemyMonType
-	ld bc, BASE_CATCH_RATE - BASE_TYPES
-	ld a, BANK(BaseData)
-	call FarCopyBytes
-	ld a, [wBattleMonType1]
-	ld [wPlayerMoveStruct + MOVE_TYPE], a
-	call SetPlayerTurn
-	callfar BattleCheckTypeMatchup
-	ld a, [wTypeMatchup]
-	cp EFFECTIVE + 1
-	jr nc, .super_effective
-	ld a, [wBattleMonType2]
-	ld [wPlayerMoveStruct + MOVE_TYPE], a
-	callfar BattleCheckTypeMatchup
-	ld a, [wTypeMatchup]
-	cp EFFECTIVE + 1
-	jr nc, .super_effective
-	pop bc
-	ret
-
-.super_effective
-	pop bc
-	ld hl, wEnemyEffectivenessVsPlayerMons
-	bit 0, [hl]
-	jr nz, .reset
-	inc hl ; wPlayerEffectivenessVsEnemyMons
-	set 0, [hl]
-	ret
-
-.reset
-	res 0, [hl]
-	ret
-
-ScoreMonTypeMatchups:
-.loop1
-	ld hl, wEnemyEffectivenessVsPlayerMons
-	sla [hl]
-	inc hl ; wPlayerEffectivenessVsEnemyMons
-	sla [hl]
-	jr nc, .loop1
-	ld a, [wOTPartyCount]
-	ld b, a
-	ld c, [hl]
-.loop2
-	sla c
-	jr nc, .okay
-	dec b
-	jr z, .loop5
-	jr .loop2
-
-.okay
-	ld a, [wEnemyEffectivenessVsPlayerMons]
-	and a
-	jr z, .okay2
-	ld b, -1
-	ld c, a
-.loop3
-	inc b
-	sla c
-	jr nc, .loop3
-	jr .quit
-
-.okay2
-	ld b, -1
-	ld a, [wPlayerEffectivenessVsEnemyMons]
-	ld c, a
-.loop4
-	inc b
-	sla c
-	jr c, .loop4
-	jr .quit
-
-.loop5
-	ld a, [wOTPartyCount]
-	ld b, a
-	call BattleRandom
-	and $7
-	cp b
-	jr nc, .loop5
-	ld b, a
-	ld a, [wCurOTMon]
-	cp b
-	jr z, .loop5
-	ld hl, wOTPartyMon1HP
-	push bc
-	ld a, b
-	call GetPartyLocation
-	pop bc
-	ld a, [hli]
-	ld c, a
+	sub c
+	ld [hld], a
 	ld a, [hl]
-	or c
-	jr z, .loop5
-
-.quit
+	sbc b
+	ld [hl], a
+	ret nc
+; It would faint
+	xor a
+	ld [hli], a
+	ld [hl], a
 	ret
 
 LoadEnemyMonToSwitchTo:
@@ -3919,7 +3802,30 @@ ResetPlayerStatLevels:
 	ret
 
 InitEnemyMon:
+	call LoadOTMonBattleData
+	ld hl, wOTPartyMonNicknames
 	ld a, [wCurPartyMon]
+	call SkipNames
+	ld de, wEnemyMonNickname
+	ld bc, MON_NAME_LENGTH
+	call CopyBytes
+	; The enemy mon's base Sp. Def isn't needed since its base
+	; Sp. Atk is also used to calculate Sp. Def stat experience.
+	ld hl, wBaseStats
+	ld de, wEnemyMonBaseStats
+	ld b, NUM_STATS - 1
+.loop
+	ld a, [hli]
+	ld [de], a
+	inc de
+	dec b
+	jr nz, .loop
+	ret
+
+LoadOTMonBattleData:
+; Load party mon wCurPartyMon into wEnemyMon, wEnemyStats and wCurOTMon.
+	ld a, [wCurPartyMon]
+	ld [wCurOTMon], a
 	ld hl, wOTPartyMon1Species
 	call GetPartyLocation
 	ld de, wEnemyMonSpecies
@@ -3939,12 +3845,6 @@ InitEnemyMon:
 	ld a, [wEnemyMonSpecies]
 	ld [wCurSpecies], a
 	call GetBaseData
-	ld hl, wOTPartyMonNicknames
-	ld a, [wCurPartyMon]
-	call SkipNames
-	ld de, wEnemyMonNickname
-	ld bc, MON_NAME_LENGTH
-	call CopyBytes
 	ld hl, wEnemyMonAttack
 	ld de, wEnemyStats
 	ld bc, PARTYMON_STRUCT_LENGTH - MON_ATK
@@ -3957,19 +3857,6 @@ InitEnemyMon:
 	inc de
 	ld a, [hl]
 	ld [de], a
-	; The enemy mon's base Sp. Def isn't needed since its base
-	; Sp. Atk is also used to calculate Sp. Def stat experience.
-	ld hl, wBaseStats
-	ld de, wEnemyMonBaseStats
-	ld b, NUM_STATS - 1
-.loop
-	ld a, [hli]
-	ld [de], a
-	inc de
-	dec b
-	jr nz, .loop
-	ld a, [wCurPartyMon]
-	ld [wCurOTMon], a
 	ret
 
 SwitchPlayerMon:

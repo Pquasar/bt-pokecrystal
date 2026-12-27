@@ -1,4 +1,4 @@
-; AI_RISKY will not use these effects at max HP
+; AI_RISKY will not use these effects above 1/2 HP
 ; even if they would KO the player.
 
 RiskyEffects:

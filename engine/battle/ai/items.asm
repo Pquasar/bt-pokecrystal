@@ -32,46 +32,40 @@ AI_SwitchOrTryItem:
 	call AddNTimes
 
 .ok
+	ld de, AISwitchChances.Often
 	bit SWITCH_OFTEN_F, [hl]
-	jp nz, SwitchOften
+	jr nz, .check_switch
+	ld de, AISwitchChances.Rarely
 	bit SWITCH_RARELY_F, [hl]
-	jp nz, SwitchRarely
+	jr nz, .check_switch
+	ld de, AISwitchChances.Sometimes
 	bit SWITCH_SOMETIMES_F, [hl]
-	jp nz, SwitchSometimes
-	; fallthrough
+	jr z, DontSwitch
 
-DontSwitch:
-	call AI_TryItem
-	ret
-
-SwitchOften:
-	callfar CheckAbleToSwitch
+.check_switch
+	push de
+	call AICheckSwitch
+	pop hl
 	ld a, [wEnemySwitchMonParam]
 	and $f0
-	jp z, DontSwitch
+	jr z, DontSwitch
+	cp AI_SWITCH_FORCED
+	jr z, .switch
 
-	cp $10
-	jr nz, .not_10
+	swap a
+	dec a
+	ld c, a
+	ld b, 0
+	add hl, bc
 	call Random
-	cp 50 percent + 1
-	jr c, .switch
-	jp DontSwitch
-.not_10
-
-	cp $20
-	jr nz, .not_20
-	call Random
-	cp 79 percent - 1
-	jr c, .switch
-	jp DontSwitch
-.not_20
-
-	; $30
-	call Random
-	cp 4 percent
-	jp c, DontSwitch
+	cp [hl]
+	jr nc, DontSwitch
 
 .switch
+	ld a, TRUE
+	ld [wAISwitchCooldown], a
+	call AIGetSwitchCount
+	inc [hl]
 	ld a, [wEnemySwitchMonParam]
 	and $f
 	inc a
@@ -79,73 +73,15 @@ SwitchOften:
 	ld [wEnemySwitchMonIndex], a
 	jp AI_TrySwitch
 
-SwitchRarely:
-	callfar CheckAbleToSwitch
-	ld a, [wEnemySwitchMonParam]
-	and $f0
-	jp z, DontSwitch
+DontSwitch:
+	call AI_TryItem
+	ret
 
-	cp $10
-	jr nz, .not_10
-	call Random
-	cp 8 percent
-	jr c, .switch
-	jp DontSwitch
-.not_10
-
-	cp $20
-	jr nz, .not_20
-	call Random
-	cp 12 percent
-	jr c, .switch
-	jp DontSwitch
-.not_20
-
-	; $30
-	call Random
-	cp 79 percent - 1
-	jp c, DontSwitch
-
-.switch
-	ld a, [wEnemySwitchMonParam]
-	and $f
-	inc a
-	ld [wEnemySwitchMonIndex], a
-	jp AI_TrySwitch
-
-SwitchSometimes:
-	callfar CheckAbleToSwitch
-	ld a, [wEnemySwitchMonParam]
-	and $f0
-	jp z, DontSwitch
-
-	cp $10
-	jr nz, .not_10
-	call Random
-	cp 20 percent - 1
-	jr c, .switch
-	jp DontSwitch
-.not_10
-
-	cp $20
-	jr nz, .not_20
-	call Random
-	cp 50 percent + 1
-	jr c, .switch
-	jp DontSwitch
-.not_20
-
-	; $30
-	call Random
-	cp 20 percent - 1
-	jp c, DontSwitch
-
-.switch
-	ld a, [wEnemySwitchMonParam]
-	and $f
-	inc a
-	ld [wEnemySwitchMonIndex], a
-	jp AI_TrySwitch
+AISwitchChances:
+;             losing,         in danger
+.Often:     db 79 percent - 1, 96 percent
+.Rarely:    db 12 percent,     22 percent
+.Sometimes: db 50 percent + 1, 80 percent
 
 CheckSubstatusCantRun: ; unreferenced
 	ld a, [wEnemySubStatus5]
@@ -711,9 +647,12 @@ AI_Switch:
 	farcall ResetBattleParticipants
 	xor a
 	ld [wBattleHasJustStarted], a
+; In link battles, the caller handles Spikes
 	ld a, [wLinkMode]
 	and a
 	ret nz
+	call SetEnemyTurn
+	farcall SpikesDamage
 	scf
 	ret
 

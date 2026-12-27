@@ -309,6 +309,7 @@ ROMX $78
 ROMX $7b
 	"Battle Tower Text"
 ROMX $7c
+	"Enemy Trainer Parties"
 ROMX $7d
 	"Mobile News Data"
 ROMX $7e

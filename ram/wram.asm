@@ -602,7 +602,16 @@ wLastEnemyMove:: db
 wPlayerFutureSightCount:: db
 wEnemyFutureSightCount:: db
 
-wAICalculationFlags:: db
+wAICalculationFlags::
+; bit 0: KO checks look for a 2HKO instead of an OHKO
+; bit 1: switch candidates take a hit before they can act
+; bit 2: switch candidates inherit wEnemyStatLevels (Baton Pass)
+; bit 3: the AI's KO checks only look at priority moves
+; bit 4: switch candidates take wAIPredictedMove on the way in
+; bit 5: ...and must be immune to it
+; bit 6: wAIPredictedMove would KO the active enemy mon
+; bit 7: the AI only wants to switch if it predicted a move
+	db
 
 wBackupEnemyMonBaseStats:: ds NUM_EXP_STATS
 wBackupEnemyMonCatchRate:: db
@@ -636,6 +645,21 @@ wEnemyJustGotFrozen:: db
 wPartyUsedMoves::
 ; wPlayerUsedMoves for each mon in the player's party
 	ds NUM_MOVES * PARTY_LENGTH
+
+; the active enemy mon, while AIFindBestSwitch borrows wEnemyMon and wEnemyStats
+wAISwitchBackupMon::   battle_struct wAISwitchBackupMon
+wAISwitchBackupStats:: ds NUM_BATTLE_STATS * 2
+; wEnemyMoveStruct and wPlayerMoveStruct, while AICheckSwitch runs
+wAISwitchBackupMoves:: ds MOVE_LENGTH * 2
+
+; nonzero if the AI chose to switch last turn
+wAISwitchCooldown:: db
+
+; how many times the AI chose to switch each of its mons out
+wAISwitchCounts:: ds PARTY_LENGTH
+
+; the move that the AI expects the player to use, or 0
+wAIPredictedMove:: db
 wBattleEnd::
 
 

@@ -32,6 +32,22 @@ DEF EFFECTIVENESS_MASK EQU %01111111
 ; enemy AI behavior
 DEF BASE_AI_SWITCH_SCORE EQU 10
 
+; wAICalculationFlags
+	const_def
+	const AI_THKO_F             ; 0
+	const AI_FREE_HIT_F         ; 1
+	const AI_KEEP_STAT_LEVELS_F ; 2
+	const AI_PRIORITY_ONLY_F    ; 3
+	const AI_PREDICTED_HIT_F    ; 4
+	const AI_IMMUNE_ONLY_F      ; 5
+	const AI_PREDICTED_KO_F     ; 6
+	const AI_PIVOT_ONLY_F       ; 7
+
+; wEnemySwitchMonParam urgency (high nybble; the low nybble is the party index)
+DEF AI_SWITCH_LOSING EQU $10
+DEF AI_SWITCH_DANGER EQU $20
+DEF AI_SWITCH_FORCED EQU $30 ; always switches
+
 ; wPlayerStatLevels and wEnemyStatLevels indexes (see wram.asm)
 ; GetStatName arguments (see data/battle/stat_names.asm)
 	const_def

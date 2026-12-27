@@ -3508,14 +3508,14 @@ AI_Risky:
 	and a
 	jr z, .nextmove
 
-; Don't use risky moves at max hp.
+; Don't use risky moves above 1/2 hp.
 	ld a, [wEnemyMoveStruct + MOVE_EFFECT]
 	ld de, 1
 	ld hl, RiskyEffects
 	call IsInArray
 	jr nc, .checkko
 
-	call AICheckEnemyMaxHP
+	call AICheckEnemyHalfHP
 	jr c, .nextmove
 
 ; Else, 80% chance to exclude them.
@@ -3861,10 +3861,24 @@ ExcludeOHKOTHKO:
 	db EFFECT_PSYWAVE
 	db -1 ; end
 
+CanAIOHKO:
+	push hl
+	ld hl, wAICalculationFlags
+	res AI_THKO_F, [hl]
+	pop hl
+	jr CanAIKO
+
 CanAITHKO:
+	push hl
+	ld hl, wAICalculationFlags
+	set AI_THKO_F, [hl]
+	pop hl
+
+CanAIKO:
+; Return carry if the AI has a move that can OHKO/THKO the player from current HP.
+; Preserves bc, de and hl.
 	push de
 	push bc
-; Return carry if the AI has a move that can THKO the player from current HP.
 	ld de, wEnemyMonMoves
 	ld c, NUM_MOVES + 1
 .loop_enemy_moves
@@ -3887,14 +3901,25 @@ CanAITHKO:
 	ld hl, ExcludeOHKOTHKO
 	call IsInArray
 	jr c, .nextmove
+	ld a, [wAICalculationFlags]
+	bit AI_PRIORITY_ONLY_F, a
+	jr z, .checkko
+	ld a, [wEnemyMoveStruct + MOVE_EFFECT]
+	cp EFFECT_PRIORITY_HIT
+	jr nz, .nextmove
 .checkko
 	call AIDamageCalc
 	ld a, [wCurDamage + 1]
 	ld e, a
 	ld a, [wCurDamage]
 	ld d, a
+	ld a, [wAICalculationFlags]
+	bit AI_THKO_F, a
+	jr z, .compare
+; Double the damage value if we're calculating a THKO
 	sla e
 	rl d
+.compare
 ; Carry if damage >= HP
 	ld a, [wBattleMonHP + 1]
 	ld c, a
