@@ -49,6 +49,10 @@ LoadBattleTowerRound:
 
 GetBattleTowerRound:
 ; Return the current round in a, starting from 0.
+; Before the first save, SRAM still belongs to the old save file
+	ld a, [wSavedAtLeastOnce]
+	and a
+	ret z
 	ld a, BANK(sBTChallengeRound)
 	call OpenSRAM
 	ld a, [sBTChallengeRound]

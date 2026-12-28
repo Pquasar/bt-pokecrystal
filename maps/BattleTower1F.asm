@@ -12,6 +12,15 @@ BattleTower1F_MapScripts:
 	scene_script BattleTower1FNoopScene,       SCENE_BATTLETOWER1F_NOOP
 
 	def_callbacks
+	callback MAPCALLBACK_NEWMAP, BattleTower1FInitializeEventsCallback
+
+BattleTower1FInitializeEventsCallback:
+; New games start here instead of in the player's bedroom
+	checkevent EVENT_INITIALIZED_EVENTS
+	iftrue .done
+	jumpstd InitializeEventsScript
+.done
+	endcallback
 
 BattleTower1FCheckStateScene:
 	setval BATTLETOWERACTION_CHECKSAVEFILEISYOURS

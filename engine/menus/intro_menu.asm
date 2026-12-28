@@ -67,7 +67,7 @@ NewGame:
 	call OakSpeech
 	call InitializeWorld
 
-	ld a, LANDMARK_NEW_BARK_TOWN
+	ld a, LANDMARK_BATTLE_TOWER
 	ld [wPrevLandmark], a
 
 	ld a, SPAWN_HOME
@@ -626,6 +626,7 @@ Continue_DisplayGameTime:
 
 OakSpeech:
 	farcall InitClock
+	farcall SetDayOfWeek
 	call RotateFourPalettesLeft
 	call ClearTilemap
 
