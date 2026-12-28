@@ -46,7 +46,7 @@
 	db AMPHAROS ; Heart of the Lighthouse / Refect
 	db LEFTOVERS
 	db THUNDER, REFLECT, REST, SLEEP_TALK
-	dn 15, 13, 15, 15 ; DVs HIDDEN_POWER_ICE
+	dn 15, 15, 15, 15 ; DVs
 
 	db ARCANINE ; Offensive
 	db LEFTOVERS

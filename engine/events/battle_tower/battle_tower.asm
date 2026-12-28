@@ -585,6 +585,8 @@ BattleTowerAction_SetByteToQuickSaveChallenge:
 	jr SetBattleTowerChallengeState
 
 BattleTowerAction_SetByteToCancelChallenge:
+; reset sBTChallengeRound if the player shuts off the power
+;	farcall BattleTowerChallengeLost
 	ld c, BATTLETOWER_NO_CHALLENGE
 SetBattleTowerChallengeState:
 	ld a, BANK(sBattleTowerChallengeState)

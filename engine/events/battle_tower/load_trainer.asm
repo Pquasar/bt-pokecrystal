@@ -70,8 +70,8 @@ LoadRandomBattleTowerMon:
 	ld a, [wBTChoiceOfLvlGroup]
 	call GetRandomBattleTowerSet
 
-	; Check if the species was already loaded before,
-	; in the current team and the 2 previous teams
+	; Check if the species was already
+	; loaded in the current team
 	ld b, [hl]
 	push hl
 	ld hl, wBT_OTMon1
