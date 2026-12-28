@@ -447,6 +447,11 @@ AI_Smart_EffectHandlers:
 	db -1 ; end
 
 AI_Smart_Sleep:
+; Don't use sleep moves if the player shows sleep talk
+	ld b, EFFECT_SLEEP_TALK
+	call PlayerHasUsedMoveEffect
+	jp c, AIDiscourageMove
+
 ; If we have Spore, always encourage it
 	ld a, [wEnemyMoveStruct + MOVE_ANIM]
 	cp SPORE
@@ -621,6 +626,10 @@ AI_Smart_Selfdestruct:
 	jr nz, .discourage
 
 .notlastmon
+; Greatly discourage this move if a safer move can already KO the player.
+	call CanAIOHKO
+	jr c, .discourage
+
 ; Greatly discourage this move if the player is behind a substitute.
     ld a, [wPlayerSubStatus4]
 	bit SUBSTATUS_SUBSTITUTE, a	
@@ -1607,13 +1616,22 @@ AI_Smart_Encore:
 INCLUDE "data/battle/ai/encore_moves.asm"
 
 AI_Smart_PainSplit:
-; Discourage this move if [enemy's current HP > player's current HP].
+; Discourage this move if [enemy's current HP * 1.25 > player's current HP]
 
 	push hl
 	ld hl, wEnemyMonHP
 	ld b, [hl]
 	inc hl
 	ld c, [hl]
+	ld h, b
+	ld l, c
+	srl h
+	rr l
+	srl h
+	rr l
+	add hl, bc
+	ld b, h
+	ld c, l
 	ld hl, wBattleMonHP + 1
 	ld a, [hld]
 	cp c
@@ -1996,6 +2014,11 @@ AI_Smart_Curse:
 	cp GHOST
 	jr z, .ghost_curse
 
+; If the player shows whirlwind or roar, don't boost above +1 attack
+	ld b, EFFECT_FORCE_SWITCH
+	call PlayerHasUsedMoveEffect
+	jr c, .only_one_stage
+
 ; Discourage this move if the enemy is below 50% HP.
 	call AICheckEnemyHalfHP
 	jr nc, .greatly_discourage
@@ -2013,6 +2036,14 @@ AI_Smart_Curse:
 	dec [hl]
 	ret
 
+.only_one_stage
+	ld a, [wEnemyAtkLevel]
+	cp BASE_STAT_LEVEL + 1
+	jr nc, .discourage
+	dec [hl]
+	dec [hl]
+	ret
+	
 .highly_discourage
 	inc [hl]
 	inc [hl]
@@ -2830,30 +2861,17 @@ AI_Smart_Stomp:
 	ret
 
 AI_Smart_Solarbeam:
-; 80% chance to encourage this move when it's sunny.
-; 90% chance to discourage this move when it's raining.
-
+; Do nothing if the weather is sunny
 	ld a, [wBattleWeather]
 	cp WEATHER_SUN
-	jr z, .encourage
+	ret z
 
-	cp WEATHER_RAIN
-	ret nz
-
-	call Random
-	cp 10 percent
+; Discourage if the player is faster than the enemy
+; and can THKO, otherwise do nothing
+	call AICompareSpeed
 	ret c
-
 	inc [hl]
 	inc [hl]
-	ret
-
-.encourage
-	call AI_80_20
-	ret c
-
-	dec [hl]
-	dec [hl]
 	ret
 
 AI_Smart_Thunder:

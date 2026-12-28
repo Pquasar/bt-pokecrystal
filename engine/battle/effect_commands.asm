@@ -6335,6 +6335,11 @@ BattleCommand_TimeBasedHealContinue:
 	and a
 	jr nz, .Weather
 
+; Don't factor in time of day in the battle tower
+	ld a, [wInBattleTowerBattle]
+	and a
+	jr nz, .Weather
+
 	ld a, [wTimeOfDay]
 	cp b
 	jr z, .Weather
