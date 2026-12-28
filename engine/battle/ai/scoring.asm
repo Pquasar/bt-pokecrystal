@@ -2014,11 +2014,6 @@ AI_Smart_Curse:
 	cp GHOST
 	jr z, .ghost_curse
 
-; If the player shows whirlwind or roar, don't boost above +1 attack
-	ld b, EFFECT_FORCE_SWITCH
-	call PlayerHasUsedMoveEffect
-	jr c, .only_one_stage
-
 ; Discourage this move if the enemy is below 50% HP.
 	call AICheckEnemyHalfHP
 	jr nc, .greatly_discourage
@@ -2026,6 +2021,11 @@ AI_Smart_Curse:
 ; Discourage this move if the player can THKO
 	call CanPlayerTHKO
 	jr c, .greatly_discourage
+
+; If the player shows whirlwind or roar, don't boost above +1 attack
+	ld b, EFFECT_FORCE_SWITCH
+	call PlayerHasUsedMoveEffect
+	jr c, .only_one_stage
 
 ; Discourage this move if the enemy's attack stat is + 3 or more.
 	ld a, [wEnemyAtkLevel]
@@ -2870,6 +2870,8 @@ AI_Smart_Solarbeam:
 ; and can THKO, otherwise do nothing
 	call AICompareSpeed
 	ret c
+	call CanPlayerTHKO
+	ret nc
 	inc [hl]
 	inc [hl]
 	ret
