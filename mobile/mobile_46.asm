@@ -3815,6 +3815,9 @@ Strings_BattleTowerTiers:
 	table_width 8
 	db " PU   @@"
 	db " NU   @@"
+	db " UU   @@"
+	db " OU   @@"
+	db " UBER @@"
 	db "CANCEL@@"
 	assert_table_length NUM_BATTLETOWER_TIERS + 1
 

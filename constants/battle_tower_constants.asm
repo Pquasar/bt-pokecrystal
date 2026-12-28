@@ -14,8 +14,11 @@ DEF BATTLETOWER_LEVEL EQU 50
 ; wBTChoiceOfLvlGroup values
 ; BattleTowerTiers indexes (see data/battle_tower/parties.asm)
 	const_def 1
-	const BATTLETOWER_TIER_PU ; 1
-	const BATTLETOWER_TIER_NU ; 2
+	const BATTLETOWER_TIER_PU   ; 1
+	const BATTLETOWER_TIER_NU   ; 2
+	const BATTLETOWER_TIER_UU   ; 3
+	const BATTLETOWER_TIER_OU   ; 3
+	const BATTLETOWER_TIER_UBER ; 3
 DEF NUM_BATTLETOWER_TIERS EQU const_value - 1
 
 DEF BATTLETOWER_TIER_NAME_LENGTH EQU 6 ; including the terminator

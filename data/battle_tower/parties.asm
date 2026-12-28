@@ -11,6 +11,9 @@ BattleTowerTiers:
 	table_width 3
 	battle_tower_tier BattleTowerMonsPU
 	battle_tower_tier BattleTowerMonsNU
+	battle_tower_tier BattleTowerMonsUU
+	battle_tower_tier BattleTowerMonsOU
+	battle_tower_tier BattleTowerMonsUber
 	assert_table_length NUM_BATTLETOWER_TIERS
 
 BattleTowerMonsPU:
@@ -19,5 +22,17 @@ INCLUDE "data/battle_tower/tiers/pu.asm"
 
 BattleTowerMonsNU:
 INCLUDE "data/battle_tower/tiers/nu.asm"
+.End:
+
+BattleTowerMonsUU:
+INCLUDE "data/battle_tower/tiers/uu.asm"
+.End:
+
+BattleTowerMonsOU:
+INCLUDE "data/battle_tower/tiers/ou.asm"
+.End:
+
+BattleTowerMonsUber:
+INCLUDE "data/battle_tower/tiers/uber.asm"
 .End:
 	
