@@ -30,8 +30,9 @@ HallOfFame::
 	ld [wGameLogicPaused], a
 	call AnimateHallOfFame
 	pop af
-	ld b, a
-	farcall Credits
+; Uncomment these to show the credits too
+;	ld b, a
+;	farcall Credits
 	ret
 
 RedCredits::

@@ -14,7 +14,8 @@ BattleTowerChallengeRounds:
 	challenge_round BATTLETOWER_TIER_OU,   BATTLETOWER_TIER_OU   ; battles 31-40
 	challenge_round BATTLETOWER_TIER_UBER, BATTLETOWER_TIER_UBER ; battles 41-50
 ; Free play (TODO: rentals get weaker as enemies get stronger)
-rept NUM_BATTLETOWER_ROUNDS - 5
+	assert_table_length NUM_BATTLETOWER_MAIN_ROUNDS
+rept NUM_BATTLETOWER_ROUNDS - NUM_BATTLETOWER_MAIN_ROUNDS
 	challenge_round BATTLETOWER_TIER_NU, BATTLETOWER_TIER_NU
 endr
 	assert_table_length NUM_BATTLETOWER_ROUNDS

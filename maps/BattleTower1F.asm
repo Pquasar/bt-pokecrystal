@@ -10,6 +10,7 @@ BattleTower1F_MapScripts:
 	def_scene_scripts
 	scene_script BattleTower1FCheckStateScene, SCENE_BATTLETOWER1F_CHECKSTATE
 	scene_script BattleTower1FNoopScene,       SCENE_BATTLETOWER1F_NOOP
+	scene_script BattleTower1FFreePlayScene,   SCENE_BATTLETOWER1F_FREE_PLAY
 
 	def_callbacks
 	callback MAPCALLBACK_NEWMAP, BattleTower1FInitializeEventsCallback
@@ -50,6 +51,20 @@ BattleTower1FCheckStateScene:
 	; fallthrough
 BattleTower1FNoopScene:
 	end
+
+BattleTower1FFreePlayScene:
+; The player just respawned after the Hall of Fame
+	sdefer Script_OfferFreePlay
+	setscene SCENE_BATTLETOWER1F_NOOP
+	end
+
+Script_OfferFreePlay:
+	applymovement PLAYER, MovementData_BattleTowerHallwayPlayerEntersBattleRoom
+	opentext
+	writetext Text_WouldYouLikeToBeginFreePlay
+	yesorno
+	iftrue Script_ChooseChallenge
+	sjump Script_BattleTowerHopeToServeYouAgain
 
 BattleTower1FRulesSign:
 	opentext
@@ -623,6 +638,14 @@ Text_YourMonWillBeHealedToFullHealth:
 	text "Your #MON will"
 	line "be healed to full"
 	cont "health."
+	done
+
+Text_WouldYouLikeToBeginFreePlay:
+	text "Congratulations,"
+	line "CHAMPION!"
+
+	para "Would you like to"
+	line "begin FREE PLAY?"
 	done
 
 Text_ChallengeRound:

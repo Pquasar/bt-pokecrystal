@@ -118,6 +118,16 @@ Script_BeatenAllTrainers:
 	pause 60
 	special BattleTowerFade
 	warpfacing UP, BATTLE_TOWER_1F, 7, 7
+	scall Script_BeatenAllTrainers2
+; Enter the Hall of Fame after beating the last round before free play
+	special LoadBattleTowerRound
+	readmem wStringBuffer3 ; next round
+	ifnotequal NUM_BATTLETOWER_MAIN_ROUNDS + 1, .done
+	setscene SCENE_BATTLETOWER1F_FREE_PLAY ; saved by halloffame
+	halloffame
+.done
+	end
+
 Script_BeatenAllTrainers2:
 	opentext
 	writetext Text_CongratulationsYouveBeatenAllTheTrainers

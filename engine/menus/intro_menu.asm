@@ -383,10 +383,13 @@ Continue:
 	ret
 
 .SpawnAfterE4:
-	ld a, SPAWN_NEW_BARK
-	ld [wDefaultSpawnpoint], a
-	call PostCreditsSpawn
+	call SpawnAfterHallOfFame
 	jp FinishContinueFunction
+
+SpawnAfterHallOfFame:
+	ld a, SPAWN_HOME ; Battle Tower lobby
+	ld [wDefaultSpawnpoint], a
+	jr PostCreditsSpawn
 
 SpawnAfterRed:
 	ld a, SPAWN_MT_SILVER
@@ -470,7 +473,13 @@ FinishContinueFunction:
 	ld a, [wSpawnAfterChampion]
 	cp SPAWN_RED
 	jr z, .AfterRed
+	cp SPAWN_LANCE
+	jr z, .AfterHallOfFame
 	jp Reset
+
+.AfterHallOfFame:
+	call SpawnAfterHallOfFame
+	jr .loop
 
 .AfterRed:
 	call SpawnAfterRed

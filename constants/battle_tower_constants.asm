@@ -3,6 +3,7 @@ DEF BATTLETOWER_STREAK_LENGTH EQU 10
 
 ; The challenge is this many streaks long (see data/battle_tower/challenge.asm)
 DEF NUM_BATTLETOWER_ROUNDS EQU 25
+DEF NUM_BATTLETOWER_MAIN_ROUNDS EQU 5 ; the rest are free play
 ; The current battle number has to fit in one byte
 	assert NUM_BATTLETOWER_ROUNDS * BATTLETOWER_STREAK_LENGTH <= 255
 
