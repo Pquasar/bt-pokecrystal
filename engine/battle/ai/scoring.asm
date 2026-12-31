@@ -2869,11 +2869,18 @@ AI_Smart_Solarbeam:
 ; Discourage if the player is faster than the enemy
 ; and can THKO, otherwise do nothing
 	call AICompareSpeed
-	ret c
+	jr c, .check_ohko
 	call CanPlayerTHKO
 	ret nc
+.discourage
 	inc [hl]
 	inc [hl]
+	inc [hl]
+	ret
+
+.check_ohko
+	call CanPlayerOHKO
+	jr c, .discourage
 	ret
 
 AI_Smart_Thunder:
